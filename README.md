@@ -1,4 +1,4 @@
-# cartoon-story-short
+# create-cartoon (repo: cartoon-story-short)
 
 A Claude skill that turns a voiceover and a script into a vertical (1080x1920) animated cartoon short. The look is flat 2D bean-head characters in a colourful 3D toon world, with ink outlines, depth of field, gliding cameras, music and sound effects. Every tool and asset it uses is free.
 
@@ -7,7 +7,7 @@ A Claude skill that turns a voiceover and a script into a vertical (1080x1920) a
 - **Upload only the skill file:** upload `SKILL.md` as a skill or plugin on any Claude account. On first use, the skill downloads this repo to `~/.cartoon-story-short/repo` and checks its tools by itself.
 
 ## Use
-Ask Claude to "make a cartoon short".
+Type `/create-cartoon` (or ask Claude to "make a cartoon short").
 1. It asks how long the video should be.
 2. It asks for your voiceover and script.
 3. It builds the video automatically: timing, shots, 3D world, characters, music and sound effects, mix, render, and quality checks.

@@ -1,7 +1,7 @@
 {
-  "name": "cartoon-story-short",
-  "version": "2.1.0",
-  "description": "Animated cartoon shorts from your voiceover and script. Type /cartoon-story-short. Free tools; the kit downloads from GitHub on first use.",
+  "name": "create-cartoon",
+  "version": "2.2.0",
+  "description": "Animated cartoon shorts from your voiceover and script. Type /create-cartoon. Free tools; the kit downloads from GitHub on first use.",
   "author": { "name": "adriandavis2245" },
   "homepage": "https://github.com/adriandavis2245/cartoon-story-short",
   "license": "MIT"

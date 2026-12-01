@@ -1,9 +1,9 @@
 ---
-name: cartoon-story-short
+name: create-cartoon
 description: Make an animated cartoon video (2D characters in a 3D toon world), from Shorts to 8+ minute long-form, from your voiceover and script. Asks length, then voice + script, builds the MP4. Free.
 ---
 
-# Cartoon story short
+# Create cartoon
 
 Works in **Claude chat** (any plan, including Free, with code execution on) and in **Claude Code**. This file is all you need to upload: the kit downloads itself from GitHub.
 
