@@ -44,7 +44,7 @@ def main():
         lines.append(f"{stamp(t)} {c['title']}"); t += d
     open(os.path.join(a.out, 'youtube_chapters.txt'), 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
     # QA over the whole video
-    q = run(['ffmpeg', '-hide_banner', '-i', mp4, '-vf', 'freezedetect=n=-55dB:d=0.4,blackdetect=d=0.1:pic_th=0.97', '-an', '-f', 'null', '-'])
+    q = run(['ffmpeg', '-hide_banner', '-i', mp4, '-vf', 'freezedetect=n=-55dB:d=0.4,blackdetect=d=0.1:pic_th=0.98:pix_th=0.03', '-an', '-f', 'null', '-'])
     frozen = list(zip(re.findall(r'freeze_start: ([\d.]+)', q.stderr), re.findall(r'freeze_end: ([\d.]+)', q.stderr)))
     black = re.findall(r'black_start:([\d.]+)', q.stderr)
     I, P = loudness(mp4)

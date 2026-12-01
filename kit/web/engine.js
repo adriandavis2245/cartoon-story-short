@@ -93,7 +93,8 @@ const skyMat = new THREE.ShaderMaterial({
     float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
     void main(){ float y = clamp(vDir.y, 0., 1.); vec3 c = mix(hor, top, pow(y, .55));
       float s = max(dot(normalize(vDir), normalize(sunDir)), 0.); c += disc * (sunCol * smoothstep(.9985, .9992, s) * 2. + sunCol * pow(s, 24.) * .35);
-      if (stars > 0.) { vec2 g = floor(vDir.xz / max(vDir.y, .05) * 140.); float st = step(.9965, h21(g)); c += stars * st * smoothstep(.15, .5, y) * .9; }
+      if (stars > 1.5) { vec3 d = normalize(vDir); vec3 g = floor(d * 260.); float st = step(.9975, h21(g.xy + g.z * 17.31)); c += st * (.6 + .4 * h21(g.zx)); }   // space: stars everywhere
+      else if (stars > 0.) { vec2 g = floor(vDir.xz / max(vDir.y, .05) * 140.); float st = step(.9965, h21(g)); c += stars * st * smoothstep(.15, .5, y) * .9; }
       gl_FragColor = vec4(c, 1.); }`,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), skyMat); sky.userData.nd = 'sky'; sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
@@ -258,7 +259,7 @@ export const lib = {
     const m = add(g, toon({ tex: t }), { x, y: o.y ?? 0.02, z, cast: false }); m.userData.flow = o.flow || [0.002, 0.001]; m.userData.flowTex = t; return m; },
   sign(text, o = {}) { const cv = signCanvas(text, { ...o, w: o.px || 1024, h: o.pxH || 512 }), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const w = o.w || 2, h = w * cv.height / cv.width, grp = new THREE.Group(); grp.position.set(o.x || 0, o.y || 0, o.z || 0); grp.rotation.y = o.ry || 0; scene.add(grp);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); face.position.set(0, (o.post ?? 1) + h / 2, .051); grp.add(face);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); face.position.set(0, (o.post ?? 1) + h / 2 + .05, .052); face.material.polygonOffset = true; face.material.polygonOffsetFactor = -4; face.material.polygonOffsetUnits = -4; grp.add(face);   // polygon offset: no z-fighting at any distance
     tbox(w + .1, h + .1, .1, toon({ tex: 'planks', texOpts: { color: '#8a6236', rows: 1 } }), { y: o.post ?? 1, parent: grp });
     if ((o.post ?? 1) > 0) tbox(.14, o.post ?? 1, .14, toon({ tex: 'planks', texOpts: { rows: 1 } }), { parent: grp });
     return grp; },

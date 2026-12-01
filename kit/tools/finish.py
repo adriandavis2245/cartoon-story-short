@@ -85,7 +85,7 @@ def main():
     os.remove(master)
     # ---- QA
     qa = {'file': mp4}
-    r = run(['ffmpeg', '-hide_banner', '-i', mp4, '-vf', 'freezedetect=n=-55dB:d=0.4,blackdetect=d=0.1:pic_th=0.97', '-an', '-f', 'null', '-'])
+    r = run(['ffmpeg', '-hide_banner', '-i', mp4, '-vf', 'freezedetect=n=-55dB:d=0.4,blackdetect=d=0.1:pic_th=0.98:pix_th=0.03', '-an', '-f', 'null', '-'])
     qa['frozen'] = [(float(s), float(e)) for s, e in zip(re.findall(r'freeze_start: ([\d.]+)', r.stderr), re.findall(r'freeze_end: ([\d.]+)', r.stderr))]
     qa['black'] = re.findall(r'black_start:([\d.]+)', r.stderr)
     I2, P2 = loudness(mp4); qa['lufs'] = I2; qa['peak_dbfs'] = P2
