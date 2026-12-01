@@ -1,0 +1,8 @@
+{
+  "name": "cartoon-short-project",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts Short out/remotion.mp4"
+  }
+}

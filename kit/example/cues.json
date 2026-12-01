@@ -1,0 +1,19 @@
+{
+  "music": { "style": "whimsy", "key": "D", "start": 0, "stop": "word:with", "drone": true, "seed": 3 },
+  "sfx": [
+    { "at": 0.15, "type": "thunk", "comment": "shovel bite on frame 0-ish" },
+    { "at": "word:dug", "type": "thunk" },
+    { "at": "word:village", "offset": -0.3, "type": "whoosh", "dur": 1.2, "comment": "pull-back reveal" },
+    { "at": "word:laughed", "type": "boing" },
+    { "at": "word:forty", "offset": -0.12, "type": "swish", "comment": "flash cut to night" },
+    { "at": "word:nothing", "type": "snore", "dur": 1.4 },
+    { "at": "word:then", "offset": -0.12, "type": "swish" },
+    { "at": "word:filled", "type": "sparkle" },
+    { "at": "word:filled", "offset": 0.1, "type": "splash", "dur": 0.8, "gain": 0.6 },
+    { "at": "word:frogs", "offset": -0.05, "type": "sting" },
+    { "at": "word:frogs", "offset": 0.05, "type": "splash" },
+    { "at": "word:frogs", "offset": 0.25, "type": "ribbit" },
+    { "at": "word:frogs", "offset": 0.55, "type": "ribbit" },
+    { "at": "word:frogs", "offset": 0.8, "type": "ribbit", "gain": 0.7 }
+  ]
+}

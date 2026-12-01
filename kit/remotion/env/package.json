@@ -1,0 +1,14 @@
+{
+  "name": "cartoon-story-short-env",
+  "private": true,
+  "description": "Shared Node packages for every cartoon-story-short project (linked into each project as node_modules).",
+  "dependencies": {
+    "remotion": "4.0.548",
+    "@remotion/cli": "4.0.548",
+    "@remotion/install-whisper-cpp": "4.0.548",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "three": "0.160.0",
+    "typescript": "5.9.3"
+  }
+}
