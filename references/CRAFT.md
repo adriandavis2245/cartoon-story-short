@@ -55,7 +55,7 @@ Sources consulted (2026): [vidIQ: get more views on Shorts](https://vidiq.com/bl
 
 ## Look check traps (look at every stills sheet for these)
 - A character cut off by the frame edge (the 9:16 frame is narrow: check the framing math in STORY_API.md).
-- The camera inside a house, roof, tree or the ground during a glide. Check mid-glide frames too.
+- The camera inside a house, roof, tree, the ground or a character during a glide or a long hold. Check mid-glide frames and the END of long holds too (the slow push-in keeps moving; it is capped at ~1.8 m, but a character standing close in front of the lens can still be reached).
 - A foreground prop under 2 m from the lens turns into a huge blob.
 - A hero hidden behind a post, pillar or well roof.
 - Distant mountains fully swallowed by fog turn into flat pale triangles. Keep them at 150-260 m, or raise the preset's `fogFar`.

@@ -76,7 +76,7 @@ A card is 1.35 × 2.25 m. An adult is about 1.65 m tall. Use `scale` for kids an
 ## World: `buildWorld({lib, tbox, toon, add, tex, unlit, THREE, M, scene, camera, model})` (may be async)
 - `lib.ground(size, 'grass'|'sand'|'dirt'|'stone'|'snow'|..., {tile, texOpts:{color}})`
 - `lib.hill(x, z, r, color)`, `lib.mountain(x, z, r, h, {color, snow, round})`, `lib.tree(x, z, {type:'round'|'pine'|'cypress'|'palm', s, color})`, `lib.bush`, `lib.rock`
-- `lib.house(x, z, {w, d, h, wall, roof, door, wallTex:'plaster'|'brick'|'stone', ry, chimney})`, `lib.well(x, z)` (returns `.userData.water`), `lib.fence(x0, z0, x1, z1)`, `lib.water(x, z, w, d, {flow})`
+- `lib.house(x, z, {w, d, h, wall, roof, door, wallTex:'plaster'|'brick'|'stone', ry, chimney})`, `lib.well(x, z)` (returns `.userData.water`), `lib.fence(x0, z0, x1, z1)`, `lib.water(x, z, w, d, {flow=[0.005,0.003], y, color})` (the texture flows every frame: cheap background life), `lib.starfield(x, y, z, {n=9000, r=150, size=1.5, spin=0.0028})` (drifting, twinkling star shell around a space set; call twice with different `r`/`spin` for parallax)
 - `lib.sign('TEXT\nLINE 2', {x, z, ry, w, post, style:'wood'|'paper'|'carved'})` makes diegetic text that always reads the right way round.
 - `lib.clouds(n, {arc:[a0,a1], dist, h})` and `lib.ring(n, r, (x, z, i) => ...)`
 - `tbox(w, h, d, 'planks'|'stone'|'brick'|'plaster'|'roof'|'marble'|'metal'|..., {x, y, z, ry, tile, texOpts:{color}, parent})` makes a textured box with its bottom at y and constant texel density.

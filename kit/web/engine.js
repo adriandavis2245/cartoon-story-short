@@ -256,7 +256,7 @@ export const lib = {
     const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(x1 - x0, z1 - z0);
     for (const y of [.45, .8]) tbox(.06, .1, len, mat, { x: (x0 + x1) / 2, y, z: (z0 + z1) / 2, ry: ang, parent: grp, tile: 2 }); return grp; },
   water(x, z, w, d, o = {}) { const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); const t = tex('water', { color: o.color || '#3f8fc6' }, [w / 6, d / 6]);
-    const m = add(g, toon({ tex: t }), { x, y: o.y ?? 0.02, z, cast: false }); m.userData.flow = o.flow || [0.002, 0.001]; m.userData.flowTex = t; return m; },
+    const m = add(g, toon({ tex: t }), { x, y: o.y ?? 0.02, z, cast: false }); m.userData.flow = o.flow || [0.005, 0.003]; m.userData.flowTex = t; return m; },
   sign(text, o = {}) { const cv = signCanvas(text, { ...o, w: o.px || 1024, h: o.pxH || 512 }), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     const w = o.w || 2, h = w * cv.height / cv.width, grp = new THREE.Group(); grp.position.set(o.x || 0, o.y || 0, o.z || 0); grp.rotation.y = o.ry || 0; scene.add(grp);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); face.position.set(0, (o.post ?? 1) + h / 2 + .05, .052); face.material.polygonOffset = true; face.material.polygonOffsetFactor = -4; face.material.polygonOffsetUnits = -4; grp.add(face);   // polygon offset: no z-fighting at any distance
@@ -269,6 +269,14 @@ export const lib = {
       const ang = (o.arc ? o.arc[0] + (o.arc[1] - o.arc[0]) * (i / n) : R(i * 3.1) * 6.28), dist = o.dist || 600;
       m.position.set(Math.sin(ang) * dist, (o.h || 90) + R(i * 7.7) * 120, Math.cos(ang) * dist); m.userData.nd = 'hide'; m.userData.cloud = true; scene.add(m); list.push(m); }
     return list; },
+  /** starfield(x, y, z, {n=9000, r=150, size=1.5, spin=0.0028}) -> Points: a drifting, twinkling star shell for space sets.
+   *  Always-on background life (it covers the black sky that otherwise reads as dead frames). Two calls with different r/spin = parallax. */
+  starfield(x = 0, y = 0, z = 0, o = {}) { const n = o.n || 9000, r = o.r || 150, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const u = R(i * 1.31) * 2 - 1, th = R(i * 2.71 + 5) * Math.PI * 2, k = Math.sqrt(1 - u * u), w = 0.6 + R(i * 3.7) * 0.4, t = R(i * 9.1);
+      pos.set([k * Math.cos(th) * r, u * r, k * Math.sin(th) * r], i * 3); col.set(t < 0.15 ? [w, w * 0.85, w * 0.6] : t < 0.3 ? [w * 0.7, w * 0.8, w] : [w, w, w], i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: o.size || 1.5, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+    pts.position.set(x, y, z); pts.userData.nd = 'hide'; pts.userData.spin = o.spin ?? 0.0028; scene.add(pts); return pts; },
   ring(n, r, fn) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + R(i) * .3; fn(Math.sin(a) * r * (0.85 + R(i * 5) * .3), Math.cos(a) * r * (0.85 + R(i * 9) * .3), i); } },
 };
 
@@ -333,7 +341,7 @@ function drawFrame(f, target = null) {
   const { cardTint } = setLight(P, 0, camPos, camLook); cardTint.lerp(new THREE.Color(1, 1, 1), 1 - (S.cardLight ?? 0.35)); placeSun(P, shot.id, camPos, camLook);
   // world animation
   if (S.worldAt) S.worldAt(f, WORLD, { THREE, scene, camera, M });
-  scene.traverse(o => { if (o.userData.flowTex) { o.userData.flowTex.offset.set(f * o.userData.flow[0], f * o.userData.flow[1]); } if (o.userData.cloud) { o.userData.base = o.userData.base || o.position.clone(); o.position.set(o.userData.base.x + f * 0.06, o.userData.base.y, o.userData.base.z); o.lookAt(camPos); o.material.color.set(P.card); } });   // clouds always drift
+  scene.traverse(o => { if (o.userData.flowTex) { o.userData.flowTex.offset.set(f * o.userData.flow[0], f * o.userData.flow[1]); } if (o.userData.spin && o.isPoints) { o.rotation.set(0.2 + f * o.userData.spin * 0.6, f * o.userData.spin, 0); o.material.opacity = 0.75 + 0.2 * Math.sin(f * 0.21); } if (o.userData.cloud) { o.userData.base = o.userData.base || o.position.clone(); o.position.set(o.userData.base.x + f * 0.06, o.userData.base.y, o.userData.base.z); o.lookAt(camPos); o.material.color.set(P.card); } });   // clouds always drift
   // cards
   for (const c of cards.values()) { c.used = false; }
   for (const a of (S.actorsAt ? S.actorsAt(f) : [])) {

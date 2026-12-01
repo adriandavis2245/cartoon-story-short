@@ -11,7 +11,8 @@ Adapted from the Ricks Clips Style Kit by @caesarscales (MIT).
 """
 import json, os, re, sys
 
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
+VALUED = ('--fix', '--words')      # options that take a value: their value is not a file argument
+args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] not in VALUED]
 src = args[0] if args else 'work/words.json'
 dst = args[1] if len(args) > 1 else 'work/captions.ass'
 opt = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d

@@ -53,7 +53,10 @@ export function path(points, t) {
 
 function creepState(k, frames) {
   // every hold slowly pushes in toward the look point (nothing static for 4+ frames)
-  const c = k.creep ?? 0.0025, amt = Math.min(0.3, c * Math.max(0, frames));
+  // the push-in travels a fraction of the look distance, but never more than of ~6 m: a key that looks at something far
+  // away (the Moon, a mountain) must not fly the camera through the characters standing in front of it
+  const c = k.creep ?? 0.0025, d = Math.hypot(k.look[0] - k.pos[0], k.look[1] - k.pos[1], k.look[2] - k.pos[2]) || 1;
+  const amt = Math.min(0.3, c * Math.max(0, frames)) * Math.min(1, 6 / d);
   return { pos: lerp3(k.pos, k.look, amt), look: k.look, fov: (k.fov ?? 40) - (k.fovCreep ?? 0) * frames, roll: k.roll ?? 0 };
 }
 

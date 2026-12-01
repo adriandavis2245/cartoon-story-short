@@ -115,7 +115,12 @@ def main():
     bad = [f'{k}s({int(p * 100)}%)' for k, p in secs if p >= 0.25]
     if bad:
         print('      dead-frame hot spots: ' + ' '.join(bad))
-        out = os.path.splitext(v)[0] + '_qa_motion.json'
+    # where too little of the frame moves (fix these if 'avg moving area' fails): bring the camera closer to moving
+    # things, add background life over the empty areas (water flow, birds, crowds, lib.starfield in space)
+    low = [f'{k}s({int(100 * loc[k * FPS:(k + 1) * FPS].mean())}%)' for k in range(int(np.ceil(N / FPS))) if loc[k * FPS:(k + 1) * FPS].mean() < 0.2]
+    if low:
+        print('      low moving-area seconds (<20 %): ' + ' '.join(low))
+    out = os.path.splitext(v)[0] + '_qa_motion.json'
     json.dump({k: round(float(x), 3) for k, x in vals.items()} | {'fails': fails}, open(out, 'w'), indent=1)
     print('\nRESULT:', 'PASS' if not fails else f'{fails} FAIL(S): add story actions / reactors / background life / parallax / faster composition changes, then re-check')
     sys.exit(0 if not fails else 3)
