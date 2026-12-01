@@ -21,6 +21,12 @@ def root():
     sys.exit('sound library not found')
 
 
+def hit(t, k):
+    """whole word, plural, or a prefix of 5+ letters (\"dig\" never matches \"digital\")."""
+    k = SYN.get(k, k) if 'SYN' in globals() else k
+    return t == k or t in (k + 's', k + 'es') or (len(k) >= 5 and t.startswith(k))
+
+
 def main():
     args = [a.lower() for a in sys.argv[1:]]
     cat = json.load(open(os.path.join(root(), 'catalog.json'), encoding='utf-8'))
@@ -39,9 +45,10 @@ def main():
     for x in cat:
         if x['kind'] != 'sfx':
             continue
-        hay = (x['id'] + ' ' + ' '.join(x['tags'])).lower()
-        if all(k in hay for k in args):
-            score = sum(hay.count(k) for k in args) - (x['dur'] or 0) * 0.05
+        import re
+        toks = set(re.split(r'[^a-z0-9]+', (x['id'] + ' ' + ' '.join(x['tags'])).lower()))
+        if all(any(hit(t, k) for t in toks) for k in args):
+            score = sum(1 for k in args for t in toks if t == k) - (x['dur'] or 0) * 0.05
             hits.append((score, x))
     for _, x in sorted(hits, key=lambda h: -h[0])[:40]:
         print(f"{x['id']:52s} {x['dur'] or 0:5.2f}s  {'loop ' if x.get('loop') else ''}{', '.join(x['tags'][:6])}")

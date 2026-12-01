@@ -10,6 +10,7 @@ spooky trees) Â· space (sci-fi base, rovers). All CC0 by Kay Lousberg (KayKit) â
 """
 import json, os, sys, collections
 
+SYN = {'house': 'home', 'houses': 'home', 'building': 'building', 'car': 'car', 'castle': 'castle', 'tree': 'tree', 'shop': 'market', 'church': 'church', 'tower': 'tower', 'grave': 'grave'}
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -18,6 +19,12 @@ def catalog():
         if os.path.exists(c):
             return json.load(open(c, encoding='utf-8'))
     sys.exit('models catalog not found')
+
+
+def hit(t, k):
+    """whole word, plural, or a prefix of 5+ letters (\"dig\" never matches \"digital\")."""
+    k = SYN.get(k, k) if 'SYN' in globals() else k
+    return t == k or t in (k + 's', k + 'es') or (len(k) >= 5 and t.startswith(k))
 
 
 def main():
@@ -30,8 +37,9 @@ def main():
     hits = []
     for pack, items in cat.items():
         for x in items:
-            n = x['n'].lower()
-            if all(k in n for k in args):
+            import re
+            toks = re.split(r'[^a-z0-9]+', x['n'].lower())
+            if all(any(hit(t, k) for t in toks) for k in args):
                 hits.append(x)
     for x in hits[:60]:
         sz = x['size'] or ['?'] * 3

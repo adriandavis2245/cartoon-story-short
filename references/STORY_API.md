@@ -70,7 +70,7 @@ A card is 1.35 × 2.25 m. An adult is about 1.65 m tall. Use `scale` for kids an
 - `type:'animal'` takes `species: frog bird chicken cat dog sheep` (bird wings and dog tail animate). Give each one a stable `id`.
 - Drive `t` with `M.prog(f, start, end)`. Looping effects use `(f % 30) / 30`.
 
-## World: `buildWorld({lib, tbox, toon, add, tex, unlit, THREE, M, scene, camera})`
+## World: `buildWorld({lib, tbox, toon, add, tex, unlit, THREE, M, scene, camera, model})` (may be async)
 - `lib.ground(size, 'grass'|'sand'|'dirt'|'stone'|'snow'|..., {tile, texOpts:{color}})`
 - `lib.hill(x, z, r, color)`, `lib.mountain(x, z, r, h, {color, snow, round})`, `lib.tree(x, z, {type:'round'|'pine'|'cypress'|'palm', s, color})`, `lib.bush`, `lib.rock`
 - `lib.house(x, z, {w, d, h, wall, roof, door, wallTex:'plaster'|'brick'|'stone', ry, chimney})`, `lib.well(x, z)` (returns `.userData.water`), `lib.fence(x0, z0, x1, z1)`, `lib.water(x, z, w, d, {flow})`
@@ -81,6 +81,31 @@ A card is 1.35 × 2.25 m. An adult is about 1.65 m tall. Use `scale` for kids an
 - Painters (paint.js): `planks stone brick plaster roof grass dirt sand marble bark leaves water metal snow fabric flat`. To add a new one, write it in the same flat-colour-plus-dark-seams style.
 - Set pieces: build a `THREE.Group` pivoted where it should hinge, return it in `W`, and rotate or move it in `worldAt` from eased 0..1 progress.
 - Set `mesh.userData.nd = 'hide'` on meshes that must not get ink (glows, particles, glass).
+
+## Real 3D models: `lib.model(name, opts)` (762 free CC0 KayKit models)
+```js
+lib.model('medieval/buildings/yellow/building_tavern_yellow', { x: 8, z: -10, ry: -0.4, height: 8 });
+lib.model('dungeon/barrel_small', { x: 1, z: 2, height: 1.1 });
+lib.model('halloween/tree_pine_orange_large', { x: -6, z: -9, height: 7, tint: '#cfe0a0' });
+```
+- Find models with `python tools/models.py <words>`, for example `tavern`, `tree pine`, `barrel`, `grave`, `car`, `table`, `castle`. It prints each model's native size.
+- Size options: `height` or `width` (metres) scales the model to fit; `s` is a raw scale (KayKit units are small, so always set `height` or `width`). `ry` rotates. Use `ground:false` to keep the model's own origin, `center:true` to centre it on x/z, and `parent` to attach it to a group for set pieces.
+- Look options: `tint:'#hex'` multiplies the colours, `color` replaces them all, `emissive` adds a glow, `cast:false` turns off shadows (use it on huge background pieces).
+- Every model gets the toon shading and black ink automatically. The engine waits for all models to load before the first frame.
+- Packs:
+  - `medieval`: houses, tavern, church, market, windmill, castle, towers, walls, bridges, trees, hills, mountains, rocks, props and hex tiles.
+  - `city`: modern buildings, roads, cars, street lights.
+  - `dungeon`: castle interiors, barrels, chests, torches, banners, tables, stairs.
+  - `furniture`: home interiors.
+  - `restaurant`: kitchens and food.
+  - `halloween`: graves, pumpkins, spooky trees, fences, lanterns.
+  - `space`: a sci-fi base, landers and rovers.
+- Mix models with `lib.*` primitives freely. A face-on building facing the camera turns with `ry: Math.atan2(camX - x, camZ - z)`.
+
+## Sound library (free, CC0): use it in `cues.json`
+- `python tools/sounds.py <words>` searches 1,533 sound effects. Examples: `whoosh slow`, `splash`, `thud`, `spring` (a cartoon boing), `snore`, `cinematic`, `shimmer`, `crowd`, `door`, `explosion`, `footsteps`, `coin`. Run `--cats` to see the categories.
+- `python tools/sounds.py --music <mood>` lists 45 music tracks. Moods: upbeat, chill, calm, funk, hiphop, lofi, chiptune, intro, sad, dark, horror, ambient, scifi, synthwave. Each track is 75 s, and each listing shows its BPM, intensity and whether it starts instantly.
+- In cues: `{"at": "word:frogs", "sound": "sfx/water/splash-15"}` and `"music": {"track": "music/upbeat/happy-dance", "stop": "word:with"}`. The built-in synth `type`s still work, for example a `ribbit` or `sting` the library lacks.
 
 ## Light presets (`lightAt` or shot `light`)
 `day golden night storm interior`. You can blend between two: `{a:'day', b:'golden', t}`. You can also override fields: `{...LIGHTS.day, sunEl: 20}` (import LIGHTS from engine.js). The sun is placed relative to each shot's opening camera, so every shot is lit from a good side. Fog takes the horizon colour.
