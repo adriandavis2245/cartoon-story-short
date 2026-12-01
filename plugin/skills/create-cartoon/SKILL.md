@@ -41,7 +41,7 @@ Works in **Claude chat** (any plan, including Free, with code execution on) and 
    - If render.mjs says Playwright is missing but Python has it, use `python tools/render.py` with the same arguments (it also chunks/resumes).
    - Then `python tools/finish.py "Title"` → `out/<slug>.mp4` at 1080×1920, −14 LUFS. QA must say PASS (fix anything else).
    - Captions (works everywhere): `python tools/captions.py` (1-2 word pop captions from the word timings; read them back, fix mishearings with `--fix "wrong=right"`), then `python tools/finish.py "Title" --captions work/captions.ass` → `out/<slug>_captions.mp4`.
-   - **Motion gate:** `pip install -q opencv-python-headless` once, then `python tools/qa_motion.py out/<slug>.mp4`. On FAIL it names the weak seconds: add background life/reactors/animals there, bring the camera closer to moving things, change composition sooner; re-render and re-check until PASS.
+   - **Motion gate:** `pip install -q opencv-python-headless` once, then `python tools/qa_motion.py out/<slug>.mp4`. On FAIL it names the weak seconds (dead-frame hot spots, low moving-area seconds, longest holds): add background life/reactors/animals there (`lib.starfield` in space, flowing water, birds), bring the camera closer to moving things, change composition sooner; re-render and re-check until PASS.
    - Live preview (Claude Code, optional): `npx remotion studio`.
 9. **Deliver:** Claude Code → SendUserFile. Chat sandbox → copy `out/<slug>.mp4` and `out/<slug>_captions.mp4` to `/mnt/user-data/outputs/` and present them. Add a few lines on what each shot shows; offer tweaks.
 
