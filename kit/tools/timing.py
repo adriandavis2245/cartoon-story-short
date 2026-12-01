@@ -37,6 +37,7 @@ def syllables(word):
 
 
 def parse_script(text):
+    text = chr(10).join(l for l in text.splitlines() if not l.strip().startswith('#'))   # '# Chapter' headings aren't spoken
     text = re.sub(r'\s+', ' ', text.strip())
     phrases = []
     for p in P_SPLIT.split(text):

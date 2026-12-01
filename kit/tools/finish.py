@@ -5,7 +5,7 @@
 
 1. Measures the mix's integrated loudness and applies ONE linear gain to reach -14 LUFS (Shorts/TikTok/Reels norm),
    then a -1 dBFS true-peak-style limiter. The voice/music/SFX ratios from mix.py are preserved.
-2. Encodes H.264 CRF 17 (yuv420p, +faststart) + AAC 192k, 1080x1920 @ 30 fps (--size 1440x2560 for 2K). --step 2 = preview from every 2nd frame.
+2. Encodes H.264 CRF 17 (yuv420p, +faststart) + AAC 192k, the frames' shape at 1080p @ 30 fps (--size 1440x2560 / 2560x1440 for 2K). --step 2 = preview from every 2nd frame.
 3. QA: frozen spans >= 0.4 s, black frames, final loudness, duration match; writes out/qa_sheet.jpg and out/qa.json.
 """
 import argparse, glob, json, os, re, subprocess, sys
@@ -29,7 +29,7 @@ def slug(t):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('title')
     ap.add_argument('--frames', default='frames'); ap.add_argument('--mix', default='work/mix.wav'); ap.add_argument('--out', default='out')
-    ap.add_argument('--step', type=int, default=1); ap.add_argument('--lufs', type=float, default=-14.0); ap.add_argument('--crf', type=int, default=17); ap.add_argument('--size', default='1080x1920'); ap.add_argument('--video', default=None)
+    ap.add_argument('--step', type=int, default=1); ap.add_argument('--lufs', type=float, default=-14.0); ap.add_argument('--crf', type=int, default=17); ap.add_argument('--size', default='auto'); ap.add_argument('--video', default=None)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     files = [] if a.video else sorted(glob.glob(os.path.join(a.frames, 'f*.jpg')))
@@ -40,6 +40,12 @@ def main():
         missing = sorted(set(range(nums[0], nums[-1] + 1)) - set(nums))
         if missing:
             sys.exit(f'{len(missing)} frame(s) missing, e.g. {missing[:10]} — re-run render.mjs with --resume')
+    if a.size == 'auto':   # 1080 on the short side, shape taken from the frames
+        a.size = '1080x1920'
+        if files:
+            from PIL import Image
+            w0, h0 = Image.open(files[0]).size
+            a.size = '1920x1080' if w0 > h0 else '1080x1920'
     # one linear gain + limiter; the gain is refined (max 3 passes) so the limited master lands on target
     master = os.path.join(a.out, '_master.wav'); I0, P0 = loudness(a.mix); gain = a.lufs - I0
     for _ in range(3):

@@ -17,14 +17,14 @@ const pages: W[][] = (() => {
 })();
 
 export const Captions: React.FC<{ style: 'pop' | 'clean' }> = ({ style }) => {
-  const frame = useCurrentFrame(); const { fps } = useVideoConfig(); const t = frame / fps;
+  const frame = useCurrentFrame(); const { fps, width, height } = useVideoConfig(); const t = frame / fps; const land = width > height;
   const page = pages.find((p, i) => t >= p[0].s - 0.05 && t < (pages[i + 1]?.[0].s ?? p[p.length - 1].e + 0.6) - 0.05);
   if (!page) return null;
   const start = Math.round((page[0].s - 0.05) * fps);
   const pop = spring({ frame: frame - start, fps, config: { damping: 12, stiffness: 220 } });
   return (
-    <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 430 }}>
-      <div style={{ transform: `scale(${style === 'pop' ? interpolate(pop, [0, 1], [0.7, 1]) : 1})`, display: 'flex', columnGap: 40, rowGap: 6, flexWrap: 'wrap', justifyContent: 'center', maxWidth: 960 }}>
+    <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', paddingBottom: land ? 110 : 430 }}>
+      <div style={{ transform: `scale(${style === 'pop' ? interpolate(pop, [0, 1], [0.7, 1]) : 1})`, display: 'flex', columnGap: 40, rowGap: 6, flexWrap: 'wrap', justifyContent: 'center', maxWidth: land ? 1500 : 960 }}>
         {page.map((w, i) => {
           // exactly one highlighted word: the last one that has started
           const cur = page.reduce((k, x, j) => (t >= x.s - 0.03 ? j : k), -1);

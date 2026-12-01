@@ -1,6 +1,6 @@
 ---
 name: cartoon-story-short
-description: Make a vertical animated cartoon short (2D characters in a 3D toon world) from your voiceover and script. Asks length, then voice and script, then builds the MP4. Free tools only.
+description: Make an animated cartoon video (2D characters in a 3D toon world), from Shorts to 8+ minute long-form, from your voiceover and script. Asks length, then voice + script, builds the MP4. Free.
 ---
 
 # Cartoon story short
@@ -8,7 +8,7 @@ description: Make a vertical animated cartoon short (2D characters in a 3D toon 
 Works in **Claude chat** (any plan, including Free, with code execution on) and in **Claude Code**. This file is all you need to upload: the kit downloads itself from GitHub.
 
 ## The flow (always exactly this)
-1. **Ask the length first**, right away (AskUserQuestion if available, else one short line): "How long should the video be?" 15-20 s · 20-30 s (recommended) · 30-45 s · 45-60 s.
+1. **Ask the length first**, right away (AskUserQuestion if available, else one short line): "How long should the video be?" Short 20-30 s, vertical (recommended) · Short 30-60 s, vertical · Long-form 3-5 min, horizontal 16:9 · Long-form 8-10 min, horizontal 16:9. (Other = any length; up to 60 s is a vertical Short, longer is horizontal long-form unless they say otherwise.)
 2. **Then ask for the voiceover and the script** in one message: "Upload your voiceover (mp3/wav) and paste the exact script. No voiceover yet? Say so and I'll suggest 10 ideas and write the script at this length." Start Step 0 now if tools can run in the background; otherwise run it right after they reply.
    - If they need a script: give 10 ideas (title, hook line, twist, why it animates, true/legend — check facts with a web search), then write the script for the chosen idea at about 3.7 words/s (hook, setting, escalation, pivot, twist that echoes the hook). Ask them to record it and upload it.
 3. **When the voiceover and script arrive, build the whole video automatically. Ask nothing else.** Give short progress notes (and the stills sheet), then deliver the MP4.
@@ -41,6 +41,17 @@ Works in **Claude chat** (any plan, including Free, with code execution on) and 
    - Then `python tools/finish.py "Title"` → `out/<slug>.mp4` at 1080×1920, −14 LUFS. QA must say PASS (fix anything else).
    - Captions (Claude Code only): `npx remotion render Short out/remotion.mp4 --props='{"captions":true}'` then `python tools/finish.py "Title" --video out/remotion.mp4`. Live preview: `npx remotion studio`.
 9. **Deliver:** Claude Code → SendUserFile. Chat sandbox → copy `out/<slug>.mp4` to `/mnt/user-data/outputs/` and present it. Add a few lines on what each shot shows; offer tweaks.
+
+## Long-form (over ~90 s, e.g. 8 minutes): chapters
+Long videos are horizontal 1920x1080 and built as **chapters of ~45-90 s** that share one cast and world, then joined. Everything else (rules, sound levels, QA) is the same.
+- **Time:** on a GPU (Claude Code) an 8-min video renders in ~15 min plus building time. In the Claude chat sandbox (CPU) it would take many hours: say so up front and suggest running it in Claude Code on their PC, or making a Short instead; continue only if they want to.
+- **Script:** an 8-minute script is ~1,800 words. Long-form craft: promise the payoff in the first 15 s, re-hook every 60-90 s (a question, a reveal, a "but"), change location or light each chapter, recap before the twist, end on the payoff. Mark chapters with lines starting `# ` (e.g. `# The Bet`); headings are never spoken.
+1. Set up the parent project `P` as usual; voice + script in `P`; full-voice timing (`transcribe.mjs` if available, then `timing.py`).
+2. If `script.txt` has no `# ` headings, add them at topic changes every ~45-90 s (don't change the spoken words).
+3. `python tools/chapters.py voice.<ext> script.txt` (add `--no-remotion` in the chat sandbox) → `chapters/chNN-<slug>/` projects, each with its own voice cut at a pause, script and exact word timings, plus `chapters.json`.
+4. Shared look: write `P/shared/cast.js` (export the outfits) and `P/shared/sets.js` (export functions that build each location with `lib`), then `python tools/chapters.py --sync` (copies them into every chapter as `web/shared_cast.js`, `web/shared_sets.js`). Chapter stories `import { HERO } from './shared_cast.js'`.
+5. For each chapter, in its folder: write `web/story.js` with `export const FORMAT = 'landscape'` — start from `KIT/example/story_auto.js` (one shot per phrase, good setups, works for any script) and customise beats, poses, props and effects; stills check (show 1-2 chapter sheets to the user, don't wait); `cues.json` (same music track continuing: `"from": <chapter start s>` from chapters.json, `"fade_in"/"fade_out": 0.05` at inner joins; or a new mood per chapter); `audio.py` → `mix.py` → `render.mjs frames all` → `finish.py "<chapter title>"` (QA PASS).
+6. `python tools/assemble.py "Title"` in `P` → `out/<slug>.mp4` (joined, QA over the whole video) and `out/youtube_chapters.txt` (paste into the YouTube description). Deliver both.
 
 ## Credits (all free)
 three.js r160 (MIT) · KayKit 3D packs by Kay Lousberg (CC0) · music by HoliznaCC0 (CC0) · SFX by Kenney, rubberduck, artisticdude, bart, unicaegames, Alvana, wyzowl/sfx-kit (CC0) · Remotion (free for individuals) · Whisper.cpp (MIT).

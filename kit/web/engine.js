@@ -6,7 +6,7 @@ import { drawCharacter, drawFx, DESIGN } from './cast.js';
 import { paintCanvas, signCanvas, cloudCanvas, shade } from './paint.js';
 import * as M from './motion.js';
 
-// Size is set in init(): {scale} or ?scale= in the page URL. 1 = 1080x1920.
+// Size is set in init(): story.FORMAT 'vertical' (1080x1920, default) or 'landscape' (1920x1080), times {scale} / ?scale=.
 export let W = 1080, H = 1920; let PX = 1;
 export let ASSET_BASE = './assets/';   // where models/ live (Remotion passes staticFile('assets/'))
 
@@ -300,7 +300,8 @@ function placeSun(P, shotId, camPos, camLook) {
 export async function init(story, opts = {}) {
   let scale = opts.scale;
   if (scale === undefined) { try { scale = parseFloat(new URLSearchParams(globalThis.location?.search || '').get('scale') || '1'); } catch { scale = 1; } }
-  W = Math.round(1080 * scale / 2) * 2; H = Math.round(1920 * scale / 2) * 2; PX = H / 1920;
+  const land = (opts.format || story.FORMAT) === 'landscape', bw = land ? 1920 : 1080, bh = land ? 1080 : 1920;
+  W = Math.round(bw * scale / 2) * 2; H = Math.round(bh * scale / 2) * 2; PX = Math.min(W, H) / 1080;   // pixel sizes are per 1080 short side
   // re-init safe (Remotion Studio hot reload): drop the previous world, cards and GPU targets
   if (renderer) { try { renderer.dispose(); rtColor.dispose(); rtND.dispose(); rtInk.dispose(); } catch {} }
   for (const o of [...scene.children]) if (o !== sky && o !== sun && o !== sun.target && o !== hemi) scene.remove(o);

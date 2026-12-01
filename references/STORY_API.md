@@ -7,6 +7,7 @@
 | Export | Required | Returns |
 |---|---|---|
 | `TITLE` | yes | string |
+| `FORMAT` | no | `'vertical'` 1080x1920 (default, Shorts) or `'landscape'` 1920x1080 (long-form) |
 | `FRAMES` | yes | total frames: import `FRAMES` from `./timing_lib.js` (= voice length × 30) |
 | `SHOTS` | yes | `[{id, a, b, light, flashIn}]`, with `a` inclusive and `b` exclusive; they must cover 0..FRAMES |
 | `shotAt(f)` | yes | the shot object containing f |
@@ -113,5 +114,7 @@ lib.model('halloween/tree_pine_orange_large', { x: -6, z: -9, height: 7, tint: '
 ## Lens
 DOF is for close-ups and mediums only: `cInf` 8-14 px, with focus on the subject's eyes (the distance from the camera to the card). Wides stay sharp (`cInf:0`). A rack focus is a `focus` value eased over ~14 frames.
 
-## Framing math (vertical 9:16)
+## Framing math (vertical 9:16; landscape below)
 Horizontal half-width at distance d: `d · tan(hfov/2)`, where `hfov = 2·atan(tan(vfov/2)·0.5625)`. At fov 40: 4 m → ±0.73 m, 6 m → ±1.1 m. Stage people in depth, not side by side. Keep props more than 2 m from the lens. For balcony or rail shots, put the lens about 2.5 m high so the rails cross legs, not faces.
+
+Landscape 16:9: horizontal half-width at distance d = `d · tan(hfov/2)`, `hfov = 2·atan(tan(vfov/2)·1.778)`. At fov 38: 4 m → ±2.4 m, so two-shots and groups fit side by side, and close-ups need the subject off-centre (rule of thirds) with the background telling the place. `kit/example/story_auto.js` has six landscape-tested setups.
