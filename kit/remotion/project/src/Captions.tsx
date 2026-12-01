@@ -24,9 +24,11 @@ export const Captions: React.FC<{ style: 'pop' | 'clean' }> = ({ style }) => {
   const pop = spring({ frame: frame - start, fps, config: { damping: 12, stiffness: 220 } });
   return (
     <AbsoluteFill style={{ justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 430 }}>
-      <div style={{ transform: `scale(${style === 'pop' ? interpolate(pop, [0, 1], [0.7, 1]) : 1})`, display: 'flex', gap: 22, flexWrap: 'wrap', justifyContent: 'center', maxWidth: 940 }}>
+      <div style={{ transform: `scale(${style === 'pop' ? interpolate(pop, [0, 1], [0.7, 1]) : 1})`, display: 'flex', columnGap: 40, rowGap: 6, flexWrap: 'wrap', justifyContent: 'center', maxWidth: 960 }}>
         {page.map((w, i) => {
-          const active = t >= w.s - 0.03 && t < w.e + 0.05;
+          // exactly one highlighted word: the last one that has started
+          const cur = page.reduce((k, x, j) => (t >= x.s - 0.03 ? j : k), -1);
+          const active = i === cur;
           return (
             <span key={i} style={{
               fontFamily: '"Arial Black", "Trebuchet MS", sans-serif', fontWeight: 900, fontSize: 92, lineHeight: 1.05,

@@ -20,7 +20,7 @@ description: Make a vertical (1080x1920) animated cartoon story short — flat 2
 - `<skill>` is the folder that holds this SKILL.md. If `<skill>/kit/tools/setup.py` exists, KIT = `<skill>/kit`.
 - Otherwise (only SKILL.md was uploaded) KIT = `~/.cartoon-story-short/repo/kit`:
   - present → `git -C ~/.cartoon-story-short/repo pull --ff-only` (ignore failure when offline)
-  - missing → `git clone --depth 1 https://github.com/adriandavis2245/cartoon-story-short ~/.cartoon-story-short/repo`
+  - missing → `git -c core.longpaths=true clone --depth 1 https://github.com/adriandavis2245/cartoon-story-short ~/.cartoon-story-short/repo`
   - no git → download `https://github.com/adriandavis2245/cartoon-story-short/archive/refs/heads/main.zip` and extract it there with Python's zipfile.
 - Run `python KIT/tools/doctor.py`. If NOT READY, ask once ("I need to install free tools: …") then `python KIT/tools/doctor.py --fix`.
 
@@ -33,7 +33,7 @@ description: Make a vertical (1080x1920) animated cartoon story short — flat 2
 6. Look check: `node tools/render.mjs stills "<mid of each shot>,<transitions>" --scale 0.5`, `python tools/sheet.py stills stills/sheet.jpg`, read it, fix framing/geometry traps, send the sheet to the user.
 7. Sound: write `cues.json` with library sounds (`python tools/sounds.py <words>`, `python tools/sounds.py --music <mood>`) or synth types; `python tools/audio.py cues.json`; `python tools/mix.py voice.<ext> work/music.wav work/sfx.wav` → confirm music −6.0 dB, SFX ≤ −6.0 dB.
 8. Render: `node tools/render.mjs frames all` (run in background; GPU ~20 fps) then `python tools/finish.py "Title"` → `out/<slug>.mp4`, QA must say PASS.
-   - Captions requested: `npx remotion render Short out/remotion.mp4 --props='{"captions":true}'` then `python tools/finish.py "Title" --video out/remotion.mp4`.
+   - Captions requested: `npx remotion render Short out/remotion.mp4 --props='{"captions":true}'` (run in background, ~10 s per second of video) then `python tools/finish.py "Title" --video out/remotion.mp4`.
    - Live preview for the user: `npx remotion studio` in `<P>`.
 9. Deliver with SendUserFile and a few lines per shot. Offer tweaks or captions.
 
