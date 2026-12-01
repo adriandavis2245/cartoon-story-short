@@ -19,7 +19,7 @@ def main():
             bdir = os.path.join(os.path.expanduser('~'), '.cartoon-story-short', 'backups'); os.makedirs(bdir, exist_ok=True)
             bak = os.path.join(bdir, 'cartoon-story-short_' + time.strftime('%Y%m%d_%H%M%S'))
             shutil.move(DEST, bak); print('old copy kept at', bak)
-        shutil.copytree(HERE, DEST, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'node_modules'))
+        shutil.copytree(HERE, DEST, ignore=shutil.ignore_patterns('.git', '__pycache__', '*.pyc', 'node_modules'))
         print('installed to', DEST)
     else:
         print('already installed at', DEST)
