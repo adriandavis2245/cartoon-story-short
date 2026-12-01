@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // render.mjs — render frames of web/ to JPGs with headless Chromium (Playwright).
-//   node tools/render.mjs <outDir> <frames> [--scale 0.5] [--workers 4] [--step 1] [--resume] [--cpu] [--quality 95]
+//   node tools/render.mjs <outDir> <frames> [--scale 0.5] [--workers 4] [--step 1] [--resume] [--cpu] [--quality 95] [--max-seconds 500]
 //   frames: "all" | "0-599" | "5,40,90" | "0-100,200"
 // GPU (ANGLE) is tried first; --cpu or a failed GPU check falls back to SwiftShader (slow but always works).
 import http from 'node:http';
@@ -22,6 +22,7 @@ if (pos.length < 2) { console.log('usage: node tools/render.mjs <outDir> <frames
 const OUT = path.resolve(pos[0]); const SPEC = pos[1];
 const SCALE = parseFloat(flag('scale', '1')), STEP = parseInt(flag('step', '1')), RESUME = flag('resume', false) || process.env.RESUME === '1';
 const QUALITY = parseInt(flag('quality', '95')) / 100;
+const MAX_SEC = parseFloat(flag('max-seconds', '0'));   // stop cleanly after N s (for sandboxes with command time limits); re-run with --resume
 let WORKERS = parseInt(flag('workers', String(Math.max(1, Math.min(4, Math.floor(os.cpus().length / 4))))));
 let CPU = !!flag('cpu', false);
 fs.mkdirSync(OUT, { recursive: true });
@@ -56,7 +57,27 @@ async function openPage(browser) {
   const err = await page.evaluate(() => window.__err); if (err) throw new Error('story/engine error: ' + err);
   return page;
 }
-async function launch(cpu) { return chromium.launch({ headless: true, args: cpu ? cpuArgs : gpuArgs }); }
+// Find any installed Chromium/Chrome (sandboxes often pre-install a browser whose revision differs from the npm package)
+function findChromium() {
+  const roots = [process.env.PLAYWRIGHT_BROWSERS_PATH, path.join(os.homedir(), '.cache', 'ms-playwright'), '/opt/pw-browsers', '/ms-playwright',
+    path.join(process.env.LOCALAPPDATA || '', 'ms-playwright'), path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright')].filter(Boolean);
+  const rel = ['chrome-linux/chrome', 'chrome-linux64/chrome', 'chrome-win/chrome.exe', 'chrome-win64/chrome.exe', 'chrome-mac/Chromium.app/Contents/MacOS/Chromium',
+    'chrome-linux/headless_shell', 'chrome-headless-shell-linux64/chrome-headless-shell'];
+  for (const r of roots) { let dirs = []; try { dirs = fs.readdirSync(r).filter(d => d.startsWith('chromium')).sort().reverse(); } catch { continue; }
+    for (const d of dirs) for (const x of rel) { const p = path.join(r, d, x); if (fs.existsSync(p)) return p; } }
+  for (const p of ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable']) if (fs.existsSync(p)) return p;
+  return null;
+}
+async function launch(cpu) {
+  const args = cpu ? cpuArgs : gpuArgs;
+  try { return await chromium.launch({ headless: true, args }); }
+  catch (e) {
+    const exe = findChromium();
+    if (!exe) throw e;
+    console.log('default browser failed to launch; using', exe);
+    return chromium.launch({ headless: true, args, executablePath: exe });
+  }
+}
 
 // GPU check
 let browser = await launch(CPU), probe = await openPage(browser);
@@ -80,6 +101,7 @@ console.log(`rendering ${todo.length} frame(s) -> ${OUT}`);
 const t0 = Date.now(); let done = 0, next = 0;
 async function worker(page) {
   while (next < todo.length) {
+    if (MAX_SEC && (Date.now() - t0) / 1000 > MAX_SEC) return;
     const f = todo[next++];
     const b64 = await page.evaluate(([f, q]) => { window.renderFrame(f); return document.querySelector('canvas').toDataURL('image/jpeg', q).split(',')[1]; }, [f, QUALITY]);
     fs.writeFileSync(name(f), Buffer.from(b64, 'base64')); done++;
@@ -90,4 +112,7 @@ const pages = [probe];
 for (let i = 1; i < WORKERS && i < todo.length; i++) pages.push(await openPage(browser));
 await Promise.all(pages.map(worker));
 await browser.close(); server.close();
-console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+const left = todo.length - done;
+if (left > 0) console.log(`PARTIAL: ${done} rendered, ${left} left. Run the same command again with --resume to continue.`);
+else console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+if (process.env.CI || left > 0) process.exitCode = left > 0 ? 3 : 0;

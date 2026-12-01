@@ -89,9 +89,12 @@ def check():
         'faster_whisper (optional)': has_py('faster_whisper'),
         'stable_ts (optional)': has_py('stable_whisper'),
         'gpu': gpu_name() or 'none detected (CPU rendering is slower but works)',
+        'claude_chat_sandbox': os.path.isdir('/mnt/user-data'),
     }
     if st['node']:
         st['playwright'] = playwright_ok()
+    if not st['playwright'] and has_py('playwright'):          # Python Playwright works too (tools/render.py)
+        st['playwright'] = 'python (use tools/render.py)'
     st['ready'] = all(st[k] for k in ('ffmpeg', 'node', 'numpy', 'pillow', 'playwright'))
     return st
 
@@ -110,7 +113,10 @@ def install_pkg(winget_id, brew, apt):
     else:
         mgr = 'apt-get' if shutil.which('apt-get') else 'dnf' if shutil.which('dnf') else None
         if mgr:
-            sh(['sudo', mgr, 'install', '-y', apt], check=True, quiet=False)
+            pre = [] if (hasattr(os, 'geteuid') and os.geteuid() == 0) or not shutil.which('sudo') else ['sudo']
+            if mgr == 'apt-get':
+                sh(pre + ['apt-get', 'update', '-qq'], quiet=True)
+            sh(pre + [mgr, 'install', '-y', apt], check=True, quiet=False)
         else:
             print(f'  install {apt} with your package manager')
 
@@ -125,12 +131,18 @@ def fix(st, optional=False):
         pkgs.append('faster-whisper')
     if pkgs:
         print('installing python packages', pkgs, '...')
-        sh([sys.executable, '-m', 'pip', 'install', '--user', '--quiet', *pkgs], check=True, quiet=False)
+        r = sh([sys.executable, '-m', 'pip', 'install', '--user', '--quiet', *pkgs], quiet=True)
+        if not r or r.returncode:      # managed/venv Pythons (Linux sandboxes): plain, then --break-system-packages
+            r = sh([sys.executable, '-m', 'pip', 'install', '--quiet', *pkgs], quiet=True)
+        if not r or r.returncode:
+            sh([sys.executable, '-m', 'pip', 'install', '--quiet', '--break-system-packages', *pkgs], check=True, quiet=False)
     st2 = check()
     if st2['node'] and not st2['playwright']:
         print('installing Playwright + Chromium (about 150 MB) ...')
         sh('npm i -g playwright', check=True, quiet=False)
         sh('npx -y playwright install chromium', check=True, quiet=False)
+        if SYS == 'Linux':             # browser system libraries (fonts, nss, ...) on bare Linux images
+            sh('npx -y playwright install-deps chromium', quiet=True)
 
 
 def main():
