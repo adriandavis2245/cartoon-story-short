@@ -9,7 +9,7 @@
 | `TITLE` | yes | string |
 | `FORMAT` | no | `'vertical'` 1080x1920 (default, Shorts) or `'landscape'` 1920x1080 (long-form) |
 | `FRAMES` | yes | total frames: import `FRAMES` from `./timing_lib.js` (= voice length × 30) |
-| `SHOTS` | yes | `[{id, a, b, light, flashIn}]`, with `a` inclusive and `b` exclusive; they must cover 0..FRAMES |
+| `SHOTS` | yes | `[{id, a, b, light, in, whipDir, inLen, flashIn}]`, with `a` inclusive and `b` exclusive; they must cover 0..FRAMES. `in: 'dissolve'` (8-frame moving dissolve, the outgoing shot keeps moving and zooms) or `in: 'whip'` (6-frame speed-whip with directional blur; `whipDir` 1/-1, `inLen` frames) blends from the previous shot. `in: 'flash'` / `flashIn` = white flash (use at most once) |
 | `shotAt(f)` | yes | the shot object containing f |
 | `camAt(f)` | yes | `{pos:[x,y,z], look:[x,y,z], fov, roll}` (usually `M.camFromKeys(keys, f, {kicks})`) |
 | `buildWorld(ctx)` | yes | builds the 3D set once; returns a handle object `W` for animation |
@@ -36,6 +36,8 @@ If the script changes, re-run `timing.py`. Every shot moves with the words autom
   - `via` points make a curved Catmull-Rom path.
   - `cut:true` jumps instead of gliding. Prefer separate shots for cuts.
   - `kicks: [{f, amp=0.06, roll=1.5}]` gives a 7-frame flip-shake on impacts.
+  - **Living camera** (on by default): a slow 1-2° roll drift, a small lateral sway and handheld float, so holds never look locked off. `{drift:false}` for a tripod, `{drift:0.5}` for half.
+- **`M.poseAt(keys, f, len=7)`** — acting without snapping. `keys = [{f: at('word'), arms:'point', face:'grin', look, legs, ...}]`; spread the result into the actor: `{ id, who, x, z, ...M.poseAt(keys, f) }`. Arms tween with a tiny anticipation then overshoot, landing on `key.f`; face and other fields switch on the word with a blink; a small squash pops on each change.
 - `M.walk(f, f0, f1, speed=1.3)` returns `{dist, phase}`. Move the card by `dist` and pass `legs:'walk', phase`.
 - `M.laugh(f, seed)` returns `{tilt, bob}`. `M.idle`, `M.blinkAt`, `M.nods(f, frames)` and `M.path(points, t)` are also available.
 - The engine already adds breathing, sway and blinks to every character. Pass `still:true` or `noBlink:true` to switch them off.
@@ -68,7 +70,7 @@ A card is 1.35 × 2.25 m. An adult is about 1.65 m tall. Use `scale` for kids an
 ## Effects / animals: `fxAt(f)` items
 `{ type, x, y, z, size=1 /*m*/, t /*0..1 progress*/, id /*stable id for animals*/, flip, species, color, unlit }`
 - types: `dust smoke sparkle zzz exclaim question sweat hearts splash stars speed note drop coin leaf swirl boom animal`
-- `type:'animal'` takes `species: frog bird chicken cat dog sheep` (bird wings and dog tail animate). Give each one a stable `id`.
+- `type:'animal'` takes `species: frog bird chicken cat dog sheep crab fish gull` (bird/gull wings, dog tail, crab claws and fish tail animate). Give each one a stable `id`.
 - Drive `t` with `M.prog(f, start, end)`. Looping effects use `(f % 30) / 30`.
 
 ## World: `buildWorld({lib, tbox, toon, add, tex, unlit, THREE, M, scene, camera, model})` (may be async)

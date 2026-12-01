@@ -15,8 +15,9 @@ Works in **Claude chat** (any plan, including Free, with code execution on) and 
 
 ## Rules
 - **Free only.** Never use paid services or credits. Music and SFX come from the bundled CC0 library or the built-in synths.
-- Stories, characters and shots are original. No real living people, logos or mascots. No captions unless asked.
-- Never edit or re-time the voice. The picture follows it with `at('word')`. Music −6 dB (50 %) vs voice, SFX ≤ −6 dB, always via `mix.py`.
+- Stories, characters and shots are original. No real living people, logos or mascots. Deliver a clean MP4 and a captioned one (`_captions.mp4`).
+- Never re-time the voice (only `tighten_voice.py` may trim long silences, before timing). The picture follows it with `at('word')`. Levels always via `mix.py` (story preset: music −18 dB, SFX ≈ −14 dB, SFX peaks ≤ −10 dB vs voice; voice gently compressed).
+- The motion gate (`qa_motion.py`) must PASS before delivery: something moves on ≥95 % of frames, a new composition at least every 2.2 s, ≤ 2 hard cuts.
 
 ## Step 0: environment and kit (silent)
 - **Where am I?** If `/mnt/user-data` exists you are in the **Claude chat sandbox**: uploads are in `/mnt/user-data/uploads/`, deliver files by copying them to `/mnt/user-data/outputs/` and presenting them; no GPU (CPU rendering); skip Remotion. Otherwise you are in **Claude Code** on the user's computer.
@@ -28,19 +29,21 @@ Works in **Claude chat** (any plan, including Free, with code execution on) and 
 
 ## Build (project `P` = `~/shorts/<slug>`; run tools from inside `P`)
 1. `python3 KIT/tools/setup.py P` — in the chat sandbox add `--no-remotion`.
-2. Copy the voiceover to `P/voice.<ext>` (and to `P/public/` if it exists). Write the exact script to `P/script.txt`.
+2. Copy the voiceover to `P/voice.<ext>` (and to `P/public/` if it exists). Write the exact script to `P/script.txt`. Optional: if the voice has long gaps (> 0.4 s), `python tools/tighten_voice.py voice.<ext>` trims only silence (keeps every word).
 3. **Timing.** Claude Code: `node tools/transcribe.mjs voice.<ext>` (Whisper.cpp, exact words), then `python tools/timing.py voice.<ext> script.txt`. Chat sandbox: try `pip install -q faster-whisper` once (ignore failure), then `python3 tools/timing.py voice.<ext> script.txt` (it uses the best method available; the no-install fallback is phrase-accurate).
-4. **Plan** `work/PLAN.md`: one row per phrase — setting, light, camera, poses, effects, sound. Frame 0 is the hook image; vary shot sizes; light for beats; `flashIn` on time jumps; twist = music stop + sting + push-in with roll; payoff on the last word.
-5. **Story** — write `web/story.js` (replace the example, keep its structure). Read `KIT/../references/STORY_API.md` (every option) and `KIT/../references/CRAFT.md` (shots, retention, look traps) first. Real 3D props: `lib.model(...)` (find with `python tools/models.py <words>`).
+4. **Plan** `work/PLAN.md`: one row per phrase — setting, light, camera, poses, effects, sound. Follow CRAFT.md's rulebook: frame 0 is the hook image (the title's promise visible at once); a new composition every ≤ 2.2 s; background life always on (water, birds, clouds, crowds, spinning planets); a reactor in most shots; places change with `in: 'dissolve'` or `in: 'whip'` (no hard cuts, at most one flash); 3-6 signs/labels; ≥ 4 hue families; end on a spectacle + a reaction on the last word.
+5. **Story** — write `web/story.js` (replace the example, keep its structure). Read `KIT/../references/STORY_API.md` (every option) and `KIT/../references/CRAFT.md` (shots, retention, look traps) first. Act with `M.poseAt([...keys], f)` (smooth tweened poses, never snapping). Real 3D props: `lib.model(...)` (find with `python tools/models.py <words>`). Check syntax with `node --input-type=module --check < web/story.js`.
 6. **Look check:** `node tools/render.mjs stills "<mid of each shot>,<transitions>" --scale 0.5`, then `python tools/sheet.py stills stills/sheet.jpg`; look at it, fix framing/geometry, show it to the user as progress (don't wait).
-7. **Sound:** write `cues.json` (library: `python tools/sounds.py <words>`, `python tools/sounds.py --music <mood>`; synth `type`s also work), then `python tools/audio.py cues.json` and `python tools/mix.py voice.<ext> work/music.wav work/sfx.wav` — confirm music −6.0 dB and SFX ≤ −6.0 dB vs voice.
+7. **Sound:** write `cues.json` (library: `python tools/sounds.py <words>`, `python tools/sounds.py --music <mood>`; synth `type`s also work), then `python tools/audio.py cues.json` and `python tools/mix.py voice.<ext> work/music.wav work/sfx.wav` — it prints the measured levels (story preset; `--preset loud` for the old 50 % music).
 8. **Render:**
    - Claude Code (GPU): `node tools/render.mjs frames all` (in the background; ~20 fps).
    - Chat sandbox (CPU): `node tools/render.mjs frames all --scale 0.75 --max-seconds 500 --resume` and **repeat the same command until it prints `done`** (each run stops cleanly before the command time limit and prints `PARTIAL … left`). Tell the user roughly how long (CPU ≈ 2–6 s per frame).
    - If render.mjs says Playwright is missing but Python has it, use `python tools/render.py` with the same arguments (it also chunks/resumes).
    - Then `python tools/finish.py "Title"` → `out/<slug>.mp4` at 1080×1920, −14 LUFS. QA must say PASS (fix anything else).
-   - Captions (Claude Code only): `npx remotion render Short out/remotion.mp4 --props='{"captions":true}'` then `python tools/finish.py "Title" --video out/remotion.mp4`. Live preview: `npx remotion studio`.
-9. **Deliver:** Claude Code → SendUserFile. Chat sandbox → copy `out/<slug>.mp4` to `/mnt/user-data/outputs/` and present it. Add a few lines on what each shot shows; offer tweaks.
+   - Captions (works everywhere): `python tools/captions.py` (1-2 word pop captions from the word timings; read them back, fix mishearings with `--fix "wrong=right"`), then `python tools/finish.py "Title" --captions work/captions.ass` → `out/<slug>_captions.mp4`.
+   - **Motion gate:** `pip install -q opencv-python-headless` once, then `python tools/qa_motion.py out/<slug>.mp4`. On FAIL it names the weak seconds: add background life/reactors/animals there, bring the camera closer to moving things, change composition sooner; re-render and re-check until PASS.
+   - Live preview (Claude Code, optional): `npx remotion studio`.
+9. **Deliver:** Claude Code → SendUserFile. Chat sandbox → copy `out/<slug>.mp4` and `out/<slug>_captions.mp4` to `/mnt/user-data/outputs/` and present them. Add a few lines on what each shot shows; offer tweaks.
 
 ## Long-form (over ~90 s, e.g. 8 minutes): chapters
 Long videos are horizontal 1920x1080 and built as **chapters of ~45-90 s** that share one cast and world, then joined. Everything else (rules, sound levels, QA) is the same.
@@ -54,4 +57,4 @@ Long videos are horizontal 1920x1080 and built as **chapters of ~45-90 s** that 
 6. `python tools/assemble.py "Title"` in `P` → `out/<slug>.mp4` (joined, QA over the whole video) and `out/youtube_chapters.txt` (paste into the YouTube description). Deliver both.
 
 ## Credits (all free)
-three.js r160 (MIT) · KayKit 3D packs by Kay Lousberg (CC0) · music by HoliznaCC0 (CC0) · SFX by Kenney, rubberduck, artisticdude, bart, unicaegames, Alvana, wyzowl/sfx-kit (CC0) · Remotion (free for individuals) · Whisper.cpp (MIT).
+three.js r160 (MIT) · KayKit 3D packs by Kay Lousberg (CC0) · music by HoliznaCC0 (CC0) · SFX by Kenney, rubberduck, artisticdude, bart, unicaegames, Alvana, wyzowl/sfx-kit (CC0) · Remotion (free for individuals) · Whisper.cpp (MIT) · Lilita One font (OFL) · motion gate, caption style, mix levels and rulebook adapted from the Ricks Clips Style Kit by @caesarscales (MIT).

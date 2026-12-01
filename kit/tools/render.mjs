@@ -53,7 +53,10 @@ async function openPage(browser) {
   page.on('pageerror', e => console.error('[page error]', e.message));
   page.on('console', m => { if (m.type() === 'error') console.error('[console]', m.text()); });
   await page.goto(`http://127.0.0.1:${PORT}/index.html?scale=${SCALE}`);
-  await page.waitForFunction(() => window.ready || window.__err, null, { timeout: 180000 });
+  await Promise.race([                                       // fail fast on a syntax/runtime error instead of waiting 3 minutes
+    page.waitForFunction(() => window.ready || window.__err, null, { timeout: 180000 }),
+    new Promise((_, rej) => page.once('pageerror', e => rej(new Error('story/engine error: ' + e.message + '  (check web/*.js: node --input-type=module --check < web/story.js)')))),
+  ]);
   const err = await page.evaluate(() => window.__err); if (err) throw new Error('story/engine error: ' + err);
   return page;
 }

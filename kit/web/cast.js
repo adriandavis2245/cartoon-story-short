@@ -280,7 +280,8 @@ export function drawCharacter(c, who0, o = {}) {
   if (o.legs === 'sit' || o.legs === 'kneel') { /* legs drawn relative to hip already */ }
   torso(c, cx, shY, hipY, B, who);
   // arms
-  const pose = ARMS[o.arms || 'hang'] || ARMS.hang, sx = B.sw / 2 - 6;
+  const pose = Array.isArray(o.arms) ? o.arms : (ARMS[o.arms || 'hang'] || ARMS.hang),   // arms: a pose name or [[upperL, lowerL], [upperR, lowerR]] degrees (tweened by M.poseAt)
+    sx = B.sw / 2 - 6;
   let ph = 0; if (o.arms === 'wave') ph = 18 * Math.sin((o.f || 0) * 0.5);
   if (o.arms === 'run') ph = 30 * Math.sin((o.phase || 0) * Math.PI * 2);
   if (o.arms === 'dig') ph = 20 * Math.sin((o.f || 0) * 0.35);
@@ -335,6 +336,22 @@ export function drawAnimal(c, kind, o = {}) {
       else for (const s of [-1, 1]) { c.beginPath(); c.ellipse(cx + 80 + s * 66, by - 160, 22, 45, s * .3, 0, 7); fillStroke(c, shade(b, -0.25), 6); }
       eyeP(cx + 58, by - 180); eyeP(cx + 102, by - 180); dot(c, cx + 80, by - 152, 11);
       const wag = Math.sin((o.f || 0) * 0.7) * 25; stick(c, [[cx - 135, by - 100], [cx - 175, by - 150 + wag]], 14); break; }
+    case 'crab': { const r = col || '#e2553a', sc = Math.sin((o.f || 0) * 0.9) * 10;
+      for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) stick(c, [[cx + sx * 50, by - 60 + k * 14], [cx + sx * (95 + k * 8), by - 40 + k * 10 + (k % 2 ? sc : -sc) * .4], [cx + sx * (110 + k * 8), by - 4]], 9);
+      for (const sx of [-1, 1]) { stick(c, [[cx + sx * 55, by - 85], [cx + sx * 90, by - 130 + sc]], 10); c.beginPath(); c.ellipse(cx + sx * 100, by - 150 + sc, 30, 22, sx * .5, 0, 7); fillStroke(c, r, 6);
+        c.fillStyle = '#fff'; c.beginPath(); c.moveTo(cx + sx * 100, by - 152 + sc); c.lineTo(cx + sx * 128, by - 168 + sc); c.lineTo(cx + sx * 124, by - 140 + sc); c.closePath(); c.fill(); }
+      c.beginPath(); c.ellipse(cx, by - 70, 75, 48, 0, 0, 7); fillStroke(c, r);
+      for (const sx of [-1, 1]) { stick(c, [[cx + sx * 20, by - 110], [cx + sx * 26, by - 140]], 7); c.beginPath(); c.arc(cx + sx * 26, by - 148, 13, 0, 7); fillStroke(c, '#fff', 5); dot(c, cx + sx * 26, by - 148, 6); }
+      break; }
+    case 'fish': { const b = col || '#f39c4a', fl = Math.sin((o.f || 0) * 0.8) * 18;
+      c.beginPath(); c.moveTo(cx - 60, by - 100); c.lineTo(cx - 130, by - 140 + fl); c.lineTo(cx - 130, by - 60 + fl); c.closePath(); fillStroke(c, shade(b, -0.15), 6);
+      c.beginPath(); c.ellipse(cx, by - 100, 90, 55, 0, 0, 7); fillStroke(c, b);
+      c.beginPath(); c.arc(cx + 50, by - 112, 12, 0, 7); fillStroke(c, '#fff', 4); dot(c, cx + 52, by - 112, 6);
+      c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.arc(cx + 10, by - 100, 40, -1.1, 1.1); c.stroke(); break; }
+    case 'gull': { const wing = Math.sin((o.f || 0) * 0.7) * 50;
+      for (const sx of [-1, 1]) { c.beginPath(); c.moveTo(cx, by - 120); c.quadraticCurveTo(cx + sx * 70, by - 160 - wing, cx + sx * 150, by - 130 - wing * 1.3); c.quadraticCurveTo(cx + sx * 80, by - 120 - wing * .4, cx, by - 105); c.closePath(); fillStroke(c, '#f4f6f8', 6); }
+      c.beginPath(); c.ellipse(cx, by - 112, 52, 30, 0, 0, 7); fillStroke(c, '#ffffff'); c.beginPath(); c.arc(cx + 50, by - 128, 24, 0, 7); fillStroke(c, '#ffffff');
+      c.beginPath(); c.moveTo(cx + 70, by - 130); c.lineTo(cx + 100, by - 124); c.lineTo(cx + 70, by - 120); c.closePath(); fillStroke(c, '#f5b041', 4); dot(c, cx + 56, by - 134, 6); break; }
     case 'sheep': { c.fillStyle = '#fbfbf5'; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; c.beginPath(); c.arc(cx - 20 + Math.cos(a) * 85, by - 110 + Math.sin(a) * 50, 40, 0, 7); fillStroke(c, '#fbfbf5', 6); }
       c.beginPath(); c.ellipse(cx - 20, by - 110, 95, 55, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(cx + 95, by - 140, 40, 50, 0, 0, 7); fillStroke(c, '#3d3434'); eyeP(cx + 108, by - 150, 6);
       for (const x of [-80, -40, 10, 40]) stick(c, [[cx + x, by - 60], [cx + x, by - 4]], 12); break; }

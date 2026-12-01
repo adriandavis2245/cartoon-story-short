@@ -88,6 +88,7 @@ def check():
         'playwright': False,
         'faster_whisper (optional)': has_py('faster_whisper'),
         'stable_ts (optional)': has_py('stable_whisper'),
+        'opencv (motion gate)': has_py('cv2'),
         'gpu': gpu_name() or 'none detected (CPU rendering is slower but works)',
         'claude_chat_sandbox': os.path.isdir('/mnt/user-data'),
     }
@@ -126,7 +127,7 @@ def fix(st, optional=False):
         print('installing ffmpeg ...'); install_pkg('Gyan.FFmpeg', 'ffmpeg', 'ffmpeg')
     if not st['node']:
         print('installing Node.js LTS ...'); install_pkg('OpenJS.NodeJS.LTS', 'node', 'nodejs')
-    pkgs = [p for p, ok in (('numpy', st['numpy']), ('pillow', st['pillow'])) if not ok]
+    pkgs = [p for p, ok in (('numpy', st['numpy']), ('pillow', st['pillow']), ('opencv-python-headless', st['opencv (motion gate)'])) if not ok]
     if optional and not st['faster_whisper (optional)']:
         pkgs.append('faster-whisper')
     if pkgs:

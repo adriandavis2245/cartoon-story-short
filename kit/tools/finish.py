@@ -1,7 +1,8 @@
 """finish.py — loudness, encode and QA.
 
   python tools/finish.py "Title" [--frames frames] [--mix work/mix.wav] [--out out] [--step 1] [--lufs -14]
-  python tools/finish.py "Title" --video out/remotion.mp4      (Remotion render, e.g. with captions: master + mux + QA)
+  python tools/finish.py "Title" --video out/remotion.mp4      (Remotion render: master + mux + QA)
+  python tools/finish.py "Title" --captions work/captions.ass  (burn in 1-2 word captions from tools/captions.py)
 
 1. Measures the mix's integrated loudness and applies ONE linear gain to reach -14 LUFS (Shorts/TikTok/Reels norm),
    then a -1 dBFS true-peak-style limiter. The voice/music/SFX ratios from mix.py are preserved.
@@ -29,7 +30,7 @@ def slug(t):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('title')
     ap.add_argument('--frames', default='frames'); ap.add_argument('--mix', default='work/mix.wav'); ap.add_argument('--out', default='out')
-    ap.add_argument('--step', type=int, default=1); ap.add_argument('--lufs', type=float, default=-14.0); ap.add_argument('--crf', type=int, default=17); ap.add_argument('--size', default='auto'); ap.add_argument('--video', default=None)
+    ap.add_argument('--step', type=int, default=1); ap.add_argument('--lufs', type=float, default=-14.0); ap.add_argument('--crf', type=int, default=17); ap.add_argument('--size', default='auto'); ap.add_argument('--video', default=None); ap.add_argument('--captions', default=None)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     files = [] if a.video else sorted(glob.glob(os.path.join(a.frames, 'f*.jpg')))
@@ -58,9 +59,24 @@ def main():
             break
         gain += a.lufs - I1
     print(f'mix {I0:.1f} LUFS / peak {P0:.1f} dBFS -> gain {gain:+.1f} dB + limiter -1 dBFS -> {I1:.1f} LUFS')
-    name = slug(a.title) + ('_preview' if a.step > 1 else '')
+    name = slug(a.title) + ('_captions' if a.captions else '') + ('_preview' if a.step > 1 else '')
     mp4 = os.path.join(a.out, name + '.mp4')
-    if a.video:   # a picture already encoded (e.g. Remotion with captions): keep its video stream, replace the sound
+    # burned-in captions (tools/captions.py): relative paths keep ffmpeg's filter syntax happy on Windows
+    subs = ''
+    if a.captions:
+        if not os.path.exists(a.captions):
+            sys.exit('captions file not found: ' + a.captions)
+        fonts = os.path.relpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')).replace(os.sep, '/')
+        subs = f",subtitles={os.path.relpath(a.captions).replace(os.sep, '/')}:fontsdir={fonts}"
+    if a.video and subs:   # captions on an already-encoded picture: re-encode the video once
+        cmd = ['ffmpeg', '-y', '-v', 'error', '-i', a.video, '-i', master, '-map', '0:v:0', '-map', '1:a:0',
+               '-vf', 'format=yuv420p' + subs, '-c:v', 'libx264', '-preset', 'slow', '-crf', str(a.crf),
+               '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', '-metadata', f'title={a.title}', mp4]
+        r = run(cmd)
+        if r.returncode:
+            sys.exit(r.stderr[-2000:])
+        lst = None
+    elif a.video:   # a picture already encoded (e.g. Remotion): keep its video stream, replace the sound
         cmd = ['ffmpeg', '-y', '-v', 'error', '-i', a.video, '-i', master, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy',
                '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', '-metadata', f'title={a.title}', mp4]
         r = run(cmd)
@@ -68,14 +84,21 @@ def main():
             sys.exit(r.stderr[-2000:])
         lst = None
     else:
-        # image2 sequence with the frame numbers we have (step>1 = every Nth frame, played at 30/N then resampled to 30)
+        # image2 sequence with the frame numbers we have (step>1 = every Nth frame, played at 30/N then resampled to 30).
+        # setpts rebuilds exact timestamps: concat's rounded 0.033333 s durations made fps=30 repeat every 6th frame.
         lst = os.path.join(a.out, '_frames.txt')
         with open(lst, 'w', encoding='utf-8') as f:
             for p in files[::1]:
                 f.write(f"file '{os.path.abspath(p).replace(os.sep, '/')}'\nduration {a.step / 30:.6f}\n")
             f.write(f"file '{os.path.abspath(files[-1]).replace(os.sep, '/')}'\n")
-        cmd = ['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-i', master,
-               '-vf', f"fps=30,scale={a.size.replace('x', ':')}:flags=lanczos,format=yuv420p", '-c:v', 'libx264', '-preset', 'slow', '-crf', str(a.crf),
+        nums = [int(os.path.basename(p)[1:-4]) for p in files]
+        if a.step == 1 and nums == list(range(nums[0], nums[0] + len(nums))):
+            # contiguous full-rate frames: plain image2 input at exactly 30 fps (no timestamp rounding, no repeated frames)
+            src = ['-framerate', '30', '-start_number', str(nums[0]), '-i', os.path.join(a.frames, 'f%04d.jpg')]
+        else:
+            src = ['-f', 'concat', '-safe', '0', '-i', lst]
+        cmd = ['ffmpeg', '-y', '-v', 'error', *src, '-i', master,
+               '-vf', f"setpts=N*{a.step}/30/TB,fps=30,scale={a.size.replace('x', ':')}:flags=lanczos,format=yuv420p" + subs, '-c:v', 'libx264', '-preset', 'slow', '-crf', str(a.crf),
                '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', '-metadata', f'title={a.title}', mp4]
         r = run(cmd)
         if r.returncode:

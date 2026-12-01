@@ -47,8 +47,8 @@ Sources consulted (2026): [vidIQ: get more views on Shorts](https://vidiq.com/bl
 ## Shot language
 - **Usually one shot per phrase.** Merge phrases shorter than about 0.6 s into the next shot.
 - **Vary sizes:** hook MCU → wide reveal → two-shot → insert close-up on the key object → reaction CU → environment move for the payoff.
-- **Light carries the beats.** Day is normal. Golden is decline or drama. Night is waiting, explanation or time passing. Storm is danger. A time jump gets `flashIn` (a 6-frame white flash) plus a swish SFX.
-- **Continuity:** prefer continuous moves (pull back from a CU into the wide, crane, push into an object, a tilt from an insert up to a face). Hard cut only on a place or time jump.
+- **Light carries the beats.** Day is normal. Golden is decline or drama. Night is waiting, explanation or time passing. Storm is danger. A place or time jump gets `in: 'dissolve'` (calm) or `in: 'whip'` (energetic) plus a swish SFX. White flashes: 0-1 per video.
+- **Continuity:** prefer continuous moves (pull back from a CU into the wide, crane, push into an object, a tilt from an insert up to a face). Avoid hard cuts (≤ 2 per video): use dissolves/whips between places.
 - **Twist line:** the music stops, a sting hits, and the camera pushes in with a 3-5° roll plus a kick. The physical payoff lands on the final word.
 - **Reactions land 0-3 frames before their word.** `at()` already leads by 2 frames.
 - **Illustrate every sentence literally.** Props carry the jokes: a sign, a giant object, an animal.
@@ -63,3 +63,16 @@ Sources consulted (2026): [vidIQ: get more views on Shorts](https://vidiq.com/bl
 - Rails or posts crossing faces.
 - Pose readability: a pose has to read in silhouette (`up` hands can hide behind a wide hat brim, so use `shrug` or `cheer`).
 - Night shots too dark: raise `hemiI`, or use `lightAt` with `{a:'night', b:'day', t:.2}`.
+
+## The rulebook (measured on top animated story Shorts; adapted from the Ricks Clips Style Kit by @caesarscales, MIT)
+- **Title test:** the title's promise is visible in frame 0 (the Moon in the sky before it vanishes, the giant crack, the flood).
+- **Triple hook in the first 2 s:** an image that asks a question + the spoken hook + a sound hit.
+- **Story skeleton:** hook → what normally happens → the change → 2-3 consequences, each bigger → a turn ("But...") → payoff spectacle + a character's reaction on the last word.
+- **Seven motion layers, at least three on screen at any time:** camera move, character acting (`M.poseAt`), reactors, props/set pieces, effects, background life (water flow, birds, clouds, crowds, spinning planets, starfields), light changes.
+- **A new composition at least every 2.2 s** (a camera key with a fast move in and slow drift after, a new place, or a big set change).
+- **Background life never stops.** Dead frames come from static wide shots of empty sky or sand: bring the camera closer to moving things, add animals or crowds.
+- **3-6 signs/labels** per Short (they read instantly with sound off). **≥ 4 hue families.** No frames that show only a body part.
+- **Ending:** the biggest image of the video (a pull-back, a spectacle) and a reaction, landing on the final word. No "follow for part 2".
+- **Sound:** music under the voice (−18 dB), SFX on actions (≈ −14 dB, peaks ≤ −10 dB), voice compressed 3:1, master −14 LUFS.
+- **Check it:** `python tools/qa_motion.py out/<slug>.mp4` must PASS (it prints the weak seconds to fix).
+

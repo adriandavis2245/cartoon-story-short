@@ -14,6 +14,32 @@ export const spring = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-6 * t) * Mat
 export const pulse = (f, at, len = 6) => { const t = (f - at) / len; return t < 0 || t > 1 ? 0 : Math.sin(Math.PI * t); };
 export const EASE = { linear: t => t, smooth, smoother, in: easeIn, out: easeOut, inout: easeInOut, back, spring };
 
+import { ARMS } from './cast.js';
+
+/**
+ * Pose track: smooth acting instead of snapping. keys = [{f, arms:'point', face:'grin', ...any actor fields}, ...] (sorted).
+ * Returns the actor fields for frame f: arms are tweened (anticipation -> overshoot -> settle over `len` frames, landing ON key.f,
+ * so put key.f = at('word')); the face switches on the word with a 2-frame blink; a small squash pops on every change.
+ *   const P = M.poseAt([{ f: 0, arms: 'hang', face: 'happy' }, { f: at('launched'), arms: 'up', face: 'shock' }], f);
+ *   out.push({ id: 'hero', who: HERO, x, z, ...P });
+ */
+export function poseAt(keys, f, len = 7) {
+  let i = 0; while (i + 1 < keys.length && keys[i + 1].f - Math.round(len / 2) <= f) i++;
+  const cur = keys[i], prev = keys[i - 1];
+  const out = { ...cur }; delete out.f;
+  const ang = k => Array.isArray(k.arms) ? k.arms : (ARMS[k.arms || 'hang'] || ARMS.hang);
+  if (prev && f < cur.f + len) {
+    const t = clamp((f - (cur.f - Math.round(len / 2))) / len);
+    const e = t < 0.18 ? -0.08 * Math.sin(Math.PI * t / 0.18) : back((t - 0.18) / 0.82, 1.4);     // tiny anticipation, then overshoot
+    const A = ang(prev), B = ang(cur);
+    out.arms = [0, 1].map(s => [0, 1].map(j => Math.round((A[s][j] + (B[s][j] - A[s][j]) * e) * 10) / 10));
+    if (f < cur.f) { for (const k in prev) if (k !== 'f' && k !== 'arms') out[k] = prev[k]; }     // face/props change ON the word
+    out.squash = 0.045 * pulse(f, cur.f - 1, 6);
+    if (f >= cur.f && f < cur.f + 2 && cur.face !== prev.face) out.blink = true;
+  }
+  return out;
+}
+
 export function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
 export const q = (x, step = 0.02) => Math.round(x / step) * step; // quantise for card keys
 
@@ -35,6 +61,8 @@ function creepState(k, frames) {
  * Camera from keys. keys: [{f, pos, look, fov=40, roll=0 (deg), glide (frames, default = whole gap),
  *   ease='smoother', via:[[x,y,z]...], creep=0.0025, cut:false}]
  * opt.kicks: [{f, amp=0.06, roll=1.5}] impact flip-shakes decaying over 7 frames.
+ * opt.drift (default true): a living camera — slow 1-2 deg roll drift + tiny handheld float, so holds never look locked off
+ *   (top story Shorts: roll changing on ~38% of frames, small handheld jitter). drift: false for a locked tripod; a number scales it.
  */
 export function camFromKeys(keys, f, opt = {}) {
   let i = 0;
@@ -55,6 +83,15 @@ export function camFromKeys(keys, f, opt = {}) {
       };
     } else st = creepState(base, f - base.f);
   } else st = creepState(base, f - base.f);
+  const dr = opt.drift === false ? 0 : (typeof opt.drift === 'number' ? opt.drift : 1);
+  if (dr) {   // tuned with tools/qa_motion.py: roll ~0.06 deg/frame and a slow lateral float register as camera motion
+    const dx = st.look[0] - st.pos[0], dy = st.look[1] - st.pos[1], dz = st.look[2] - st.pos[2], d = Math.hypot(dx, dy, dz);
+    const rx = -dz / (Math.hypot(dx, dz) || 1), rz = dx / (Math.hypot(dx, dz) || 1);              // camera-right on the ground plane
+    const sway = 0.012 * d * dr * Math.sin(f * 0.041 + 0.7), h = 0.0016 * d * dr;
+    st.roll += dr * (1.8 * Math.sin(f * 0.031 + 1.3) + 0.7 * Math.sin(f * 0.067));
+    st.pos = [st.pos[0] + rx * sway + h * Math.sin(f * 0.13), st.pos[1] + h * (Math.sin(f * 0.11 + 1) + 0.5 * Math.sin(f * 0.27)), st.pos[2] + rz * sway];
+    st.look = [st.look[0] + rx * sway * 0.6, st.look[1], st.look[2] + rz * sway * 0.6];
+  }
   for (const k of opt.kicks || []) {
     const n = f - k.f;
     if (n >= 0 && n < 7) {

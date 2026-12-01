@@ -306,7 +306,7 @@ export async function init(story, opts = {}) {
   // re-init safe (Remotion Studio hot reload): drop the previous world, cards and GPU targets
   if (renderer) { try { renderer.dispose(); rtColor.dispose(); rtND.dispose(); rtInk.dispose(); } catch {} }
   for (const o of [...scene.children]) if (o !== sky && o !== sun && o !== sun.target && o !== hemi) scene.remove(o);
-  cards.clear(); PENDING.length = 0; shotYaw.clear();
+  cards.clear(); PENDING.length = 0; shotYaw.clear(); if (rtA) { rtA.dispose(); rtB.dispose(); rtA = rtB = null; }
   if (opts.assetBase) ASSET_BASE = opts.assetBase.endsWith('/') ? opts.assetBase : opts.assetBase + '/';
   canvas = opts.canvas || (() => { const c = document.createElement('canvas'); document.body.appendChild(c); return c; })();
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -325,26 +325,26 @@ export async function init(story, opts = {}) {
 }
 export async function dispose() { try { renderer?.dispose(); rtColor?.dispose(); rtND?.dispose(); rtInk?.dispose(); } catch {} }
 
-export function renderFrame(f) {
+function drawFrame(f, target = null) {
   const S = STORY, shot = S.shotAt(f);
   const C = S.camAt(f); const camPos = v3(C.pos), camLook = v3(C.look);
   camera.fov = C.fov ?? 40; camera.position.copy(camPos); camera.up.set(0, 1, 0); camera.lookAt(camLook); camera.rotateZ((C.roll || 0) * Math.PI / 180); camera.updateProjectionMatrix();
   const P = presetOf(S.lightAt ? S.lightAt(f) : shot.light || 'day');
-  const { cardTint } = setLight(P, 0, camPos, camLook); placeSun(P, shot.id, camPos, camLook);
+  const { cardTint } = setLight(P, 0, camPos, camLook); cardTint.lerp(new THREE.Color(1, 1, 1), 1 - (S.cardLight ?? 0.35)); placeSun(P, shot.id, camPos, camLook);
   // world animation
   if (S.worldAt) S.worldAt(f, WORLD, { THREE, scene, camera, M });
-  scene.traverse(o => { if (o.userData.flowTex) { o.userData.flowTex.offset.set(f * o.userData.flow[0], f * o.userData.flow[1]); } if (o.userData.cloud) { o.lookAt(camPos); o.material.color.set(P.card); } });
+  scene.traverse(o => { if (o.userData.flowTex) { o.userData.flowTex.offset.set(f * o.userData.flow[0], f * o.userData.flow[1]); } if (o.userData.cloud) { o.userData.base = o.userData.base || o.position.clone(); o.position.set(o.userData.base.x + f * 0.06, o.userData.base.y, o.userData.base.z); o.lookAt(camPos); o.material.color.set(P.card); } });   // clouds always drift
   // cards
   for (const c of cards.values()) { c.used = false; }
   for (const a of (S.actorsAt ? S.actorsAt(f) : [])) {
     const seed = a.seed ?? hashStr(a.id), life = M.idle(f, seed);
-    const opts = { arms: a.arms, legs: a.legs, phase: a.phase !== undefined ? M.q(a.phase, 0.05) : undefined, face: a.face, look: a.look, prop: a.prop, propL: a.propL, propOpts: a.propOpts, propOptsL: a.propOptsL,
+    const opts = { arms: Array.isArray(a.arms) ? a.arms.map(p => p.map(v => Math.round(v))) : a.arms, legs: a.legs, phase: a.phase !== undefined ? M.q(a.phase, 0.05) : undefined, face: a.face, look: a.look, prop: a.prop, propL: a.propL, propOpts: a.propOpts, propOptsL: a.propOptsL,
       propAng: a.propAng !== undefined ? Math.round(a.propAng) : undefined, propAngL: a.propAngL, headTilt: Math.round(a.headTilt || 0), bob: M.q(a.bob || 0, .1), tears: a.tears,
       blink: a.blink ?? (a.noBlink ? false : M.blinkAt(f, seed)), f: (a.arms === 'wave' || a.arms === 'dig' || a.face === 'talk' || a.face === 'cry' || a.tears) ? f : 0 };
     let card = cards.get(a.id) || makeCard(a.id, DESIGN.CARD_W, DESIGN.CARD_H, 1200, 2000, (1000 - DESIGN.SOLE) * DESIGN.UNIT);
     const key = JSON.stringify([a.who, opts]);
     if (key !== card.key) { const c = card.ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 1200, 2000); c.setTransform(2, 0, 0, 2, 0, 0); drawCharacter(c, a.who, opts); card.tex.needsUpdate = true; card.key = key; }
-    billboard(card, a.x, a.y || 0, a.z, camPos, { scale: a.scale || 1, flip: a.flip, tilt: (a.tilt || 0) + (a.still ? 0 : life.sway), breathe: a.still ? 0 : life.breathe, groundY: a.groundY ?? (a.y || 0), blob: a.blob, tint: cardTint, yaw: a.yaw });
+    billboard(card, a.x, a.y || 0, a.z, camPos, { scale: a.scale || 1, flip: a.flip, tilt: (a.tilt || 0) + (a.still ? 0 : life.sway), breathe: (a.still ? 0 : life.breathe) - (a.squash || 0), groundY: a.groundY ?? (a.y || 0), blob: a.blob, tint: cardTint, yaw: a.yaw });
   }
   let fi = 0;
   for (const e of (S.fxAt ? S.fxAt(f) : [])) {
@@ -369,9 +369,37 @@ export function renderFrame(f) {
   const D = S.dofAt ? S.dofAt(f) : null, G = S.gradeAt ? S.gradeAt(f) : {};
   const U = postMat.uniforms; U.focus.value = D?.focus ?? 5; U.cInf.value = (D?.cInf ?? 0) * PX;
   U.sat.value = P.sat * (G.sat ?? 1); U.gain.value = P.gain * (G.gain ?? 1); U.lift.value = P.lift; U.liftCol.value.set(P.liftCol); U.vig.value = P.vig;
-  let flash = G.flash ?? 0; if (shot.flashIn && f - shot.a < 6) flash = Math.max(flash, 1 - (f - shot.a) / 6);
+  let flash = G.flash ?? 0; if ((shot.flashIn || shot.in === 'flash') && f - shot.a < 6) flash = Math.max(flash, 1 - (f - shot.a) / 6);
   U.flash.value = flash; U.flashCol.value.set(G.flashCol || '#ffffff'); U.fade.value = G.fade ?? 0;
-  quad.material = postMat; renderer.setRenderTarget(null); renderer.render(quadScene, quadCam);
+  quad.material = postMat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam);
+}
+
+// Transitions between shots (shot.in): 'dissolve' = moving cross-dissolve (the outgoing picture keeps drifting while the
+// new one fades in; the most common scene change in top story Shorts), 'whip' = speed-whip with directional motion blur,
+// 'flash' (or flashIn: true) = 6-frame white flash (use only for literal light: explosions, lightning). Default: cut.
+const TR = { dissolve: 8, whip: 6 };
+let rtA = null, rtB = null;
+const blendMat = new THREE.ShaderMaterial({ vertexShader: VS,
+  uniforms: { tA: { value: null }, tB: { value: null }, t: { value: 0 }, zoomA: { value: 0 }, blurA: { value: 0 }, blurB: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, res: { value: new THREE.Vector2(1, 1) } },
+  fragmentShader: `uniform sampler2D tA, tB; uniform float t, zoomA, blurA, blurB; uniform vec2 dir, res; varying vec2 vUv;
+    vec3 smp(sampler2D tex, vec2 uv, float blur){ if (blur < .5) return texture2D(tex, uv).rgb; vec3 a = vec3(0.);
+      for (int i = 0; i < 16; i++){ float k = (float(i) / 15. - .5) * blur; a += texture2D(tex, clamp(uv + dir * k / res, 0., 1.)).rgb; } return a / 16.; }
+    void main(){ vec2 ua = (vUv - .5) / (1. + zoomA) + .5;
+      vec3 c = mix(smp(tA, ua, blurA), smp(tB, vUv, blurB), t); gl_FragColor = vec4(c, 1.);
+      #include <colorspace_fragment>
+    }` });
+export function renderFrame(f) {
+  const shot = STORY.shotAt(f), kind = shot.in || null, len = shot.inLen || TR[kind] || 0, k = f - shot.a;
+  if (!len || k >= len || shot.a <= 0) { drawFrame(f, null); return canvas; }
+  if (!rtA) { rtA = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType }); rtB = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType }); }
+  drawFrame(shot.a - 1, rtA); drawFrame(f, rtB);                       // last frame of the outgoing shot + the new frame
+  const t = (k + 1) / (len + 1), U = blendMat.uniforms;
+  U.tA.value = rtA.texture; U.tB.value = rtB.texture; U.res.value.set(W, H);
+  if (kind === 'whip') {
+    const dx = shot.whipDir ?? 1; U.dir.value.set(dx, 0); U.t.value = M.smoother(t);
+    U.blurA.value = 260 * PX * M.easeIn(t) + 40 * PX; U.blurB.value = 260 * PX * (1 - M.easeOut(t)); U.zoomA.value = 0.04 * t;
+  } else { U.t.value = M.smooth(t); U.blurA.value = 0; U.blurB.value = 0; U.zoomA.value = 0.035 * t; }   // outgoing keeps pushing in
+  quad.material = blendMat; renderer.setRenderTarget(null); renderer.render(quadScene, quadCam);
   return canvas;
 }
 function hashStr(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h % 1000) / 10; }
