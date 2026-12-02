@@ -5,6 +5,7 @@ A Claude skill that turns a voiceover and a script into a vertical (1080x1920) a
 ## Install
 - **Claude Code (desktop or CLI):** clone or unzip this repo anywhere, then run `python install.py`, or `python install.py --fix` to also install any missing tools. Restart Claude Code.
 - **Upload only the skill file:** upload `SKILL.md` as a skill or plugin on any Claude account. On first use, the skill downloads this repo to `~/.cartoon-story-short/repo` and checks its tools by itself.
+- **Free Claude, fastest way:** in the Claude desktop app, add the free Desktop Commander extension (Settings > Extensions) and upload the skill. Claude then builds on your own PC: exact Whisper word timing and GPU rendering (a 60 s Short renders in a few minutes). Without it, the free chat's cloud sandbox still works, but renders on CPU (about 30-75 min for 60 s) and times words only to the phrase.
 
 ## Use
 Type `/create-cartoon` (or ask Claude to "make a cartoon short").
