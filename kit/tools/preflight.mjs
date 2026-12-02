@@ -12,7 +12,7 @@ let fail = 0;
 for (const [name, file] of steps) {
   const r = spawnSync(process.execPath, ['--no-warnings', path.join(HERE, file)], { encoding: 'utf8' });
   const out = ((r.stdout || '') + (r.stderr || '')).split('\n').filter(l => l.trim() && !/MODULE_TYPELESS|Reparsing|To eliminate|trace-warnings/.test(l));
-  const bad = out.filter(l => /FIX|EMPTY|TINY|CROPPED|HUGE|INSIDE|Error|error/.test(l));
+  const bad = out.filter(l => /FIX|EMPTY|TINY|CAPTION|CROPPED|HUGE|INSIDE|Error|error/.test(l));
   console.log(`\n== ${name}: ${r.status === 0 ? (bad.length ? 'PASS with warnings' : 'PASS') : 'FIX'}`);
   for (const l of (r.status === 0 && !bad.length ? out.slice(-1) : bad.length ? bad : out.slice(-8))) console.log('  ' + l.trim());
   if (r.status !== 0) { fail++; if (name === 'syntax') break; }
