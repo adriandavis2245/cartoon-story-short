@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // render.mjs — render frames of web/ to JPGs with headless Chromium (Playwright).
-//   node tools/render.mjs <outDir> <frames> [--scale 0.5] [--workers 4] [--step 1] [--resume] [--cpu] [--quality 95] [--max-seconds 500]
+//   node tools/render.mjs <outDir> <frames> [--scale 0.5] [--workers 4] [--step 1] [--resume] [--cpu] [--quality 95] [--max-seconds 500] [--half (every 2nd frame; finish.py --half blends the rest)] [--fast]
 //   frames: "all" | "0-599" | "5,40,90" | "0-100,200"
 // GPU (ANGLE) is tried first; --cpu or a failed GPU check falls back to SwiftShader (slow but always works).
 import http from 'node:http';
@@ -20,12 +20,13 @@ const flag = (n, d) => { const i = args.indexOf('--' + n); if (i < 0) return d; 
 const BOOL = new Set(['--resume', '--cpu']); const pos = []; for (let i = 0; i < args.length; i++) { if (args[i].startsWith('--')) { if (!BOOL.has(args[i])) i++; } else pos.push(args[i]); }
 if (pos.length < 2) { console.log('usage: node tools/render.mjs <outDir> <frames|all> [--scale s] [--workers n] [--step n] [--resume] [--cpu]'); process.exit(1); }
 const OUT = path.resolve(pos[0]); const SPEC = pos[1];
-const SCALE = parseFloat(flag('scale', '1')), STEP = parseInt(flag('step', '1')), RESUME = flag('resume', false) || process.env.RESUME === '1';
+const SCALE = parseFloat(flag('scale', '1')), STEP = flag('half', false) ? 2 : parseInt(flag('step', '1')), RESUME = flag('resume', false) || process.env.RESUME === '1';
 const QUALITY = parseInt(flag('quality', '95')) / 100;
 const SANDBOX = fs.existsSync('/mnt/user-data');   // Claude chat sandbox: commands are cut at ~5 min
 const MAX_SEC = parseFloat(flag('max-seconds', SANDBOX ? '270' : '0'));   // stop cleanly after N s (for sandboxes with command time limits); re-run with --resume
 let WORKERS = parseInt(flag('workers', String(Math.max(1, Math.min(4, Math.floor(os.cpus().length / 4))))));
 let CPU = !!flag('cpu', false);
+let FAST = !!flag('fast', false);   // cheaper shadows, no MSAA: on by itself whenever rendering falls back to the CPU
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---- playwright (local, or global npm root) ----
@@ -53,7 +54,7 @@ async function openPage(browser) {
   const page = await browser.newPage({ viewport: { width: 540, height: 960 } });
   page.on('pageerror', e => console.error('[page error]', e.message));
   page.on('console', m => { if (m.type() === 'error') console.error('[console]', m.text()); });
-  await page.goto(`http://127.0.0.1:${PORT}/index.html?scale=${SCALE}`);
+  await page.goto(`http://127.0.0.1:${PORT}/index.html?scale=${SCALE}${FAST ? '&fast=1' : ''}`);
   await Promise.race([                                       // fail fast on a syntax/runtime error instead of waiting 3 minutes
     page.waitForFunction(() => window.ready || window.__err, null, { timeout: 180000 }),
     new Promise((_, rej) => page.once('pageerror', e => rej(new Error('story/engine error: ' + e.message + '  (check web/*.js: node --input-type=module --check < web/story.js)')))),
@@ -89,6 +90,7 @@ const META = await probe.evaluate(() => window.META);
 const gl = await probe.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'); const d = c && c.getExtension('WEBGL_debug_renderer_info'); return d ? c.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'unknown'; });
 if (!CPU && /swiftshader|llvmpipe|basic render/i.test(gl)) { console.log('GPU not available in headless Chromium, using CPU (SwiftShader).'); CPU = true; }
 if (CPU) WORKERS = Math.max(1, Math.min(WORKERS, Math.floor(os.cpus().length / 3)));
+if (CPU && !flag('no-fast', false) && !FAST) { FAST = true; await browser.close(); browser = await launch(CPU); probe = await openPage(browser); }
 console.log(`renderer: ${gl} | ${META.W}x${META.H} | ${META.frames} frames total | workers ${WORKERS}`);
 
 // frame list

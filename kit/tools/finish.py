@@ -6,7 +6,7 @@
 
 1. Measures the mix's integrated loudness and applies ONE linear gain to reach -14 LUFS (Shorts/TikTok/Reels norm),
    then a -1 dBFS true-peak-style limiter. The voice/music/SFX ratios from mix.py are preserved.
-2. Encodes H.264 CRF 17 (yuv420p, +faststart) + AAC 192k, the frames' shape at 1080p @ 30 fps (--size 1440x2560 / 2560x1440 for 2K). --step 2 = preview from every 2nd frame.
+2. Encodes H.264 CRF 17 (yuv420p, +faststart) + AAC 192k, the frames' shape at 1080p @ 30 fps (--size 1440x2560 / 2560x1440 for 2K). --step 2 = preview from every 2nd frame. --half = final video from every 2nd frame (render.mjs --half), in-betweens blended to 30 fps.
 3. QA: frozen spans >= 0.4 s, black frames, final loudness, duration match; writes out/qa_sheet.jpg and out/qa.json.
 """
 import argparse, glob, json, os, re, subprocess, sys
@@ -30,13 +30,15 @@ def slug(t):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('title')
     ap.add_argument('--frames', default='frames'); ap.add_argument('--mix', default='work/mix.wav'); ap.add_argument('--out', default='out')
-    ap.add_argument('--step', type=int, default=1); ap.add_argument('--lufs', type=float, default=-14.0); ap.add_argument('--crf', type=int, default=17); ap.add_argument('--size', default='auto'); ap.add_argument('--video', default=None); ap.add_argument('--captions', default=None)
+    ap.add_argument('--step', type=int, default=1); ap.add_argument('--half', action='store_true', help='frames were rendered with --half (every 2nd frame): blend the in-betweens for a full 30 fps video'); ap.add_argument('--lufs', type=float, default=-14.0); ap.add_argument('--crf', type=int, default=17); ap.add_argument('--size', default='auto'); ap.add_argument('--video', default=None); ap.add_argument('--captions', default=None)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     files = [] if a.video else sorted(glob.glob(os.path.join(a.frames, 'f*.jpg')))
     if not a.video and not files:
         sys.exit('no frames in ' + a.frames)
     nums = [int(re.findall(r'\d+', os.path.basename(f))[0]) for f in files]
+    if a.half:   # use the even frames only (a folder may still hold older full-rate frames)
+        a.step = 2; files = [f for f, n in zip(files, nums) if n % 2 == 0]; nums = [n for n in nums if n % 2 == 0]
     if a.step == 1 and not a.video:
         missing = sorted(set(range(nums[0], nums[-1] + 1)) - set(nums))
         if missing:
@@ -59,7 +61,7 @@ def main():
             break
         gain += a.lufs - I1
     print(f'mix {I0:.1f} LUFS / peak {P0:.1f} dBFS -> gain {gain:+.1f} dB + limiter -1 dBFS -> {I1:.1f} LUFS')
-    name = slug(a.title) + ('_captions' if a.captions else '') + ('_preview' if a.step > 1 else '')
+    name = slug(a.title) + ('_captions' if a.captions else '') + ('_preview' if a.step > 1 and not a.half else '')
     mp4 = os.path.join(a.out, name + '.mp4')
     # burned-in captions (tools/captions.py): relative paths keep ffmpeg's filter syntax happy on Windows
     subs = ''
@@ -98,7 +100,7 @@ def main():
         else:
             src = ['-f', 'concat', '-safe', '0', '-i', lst]
         cmd = ['ffmpeg', '-y', '-v', 'error', *src, '-i', master,
-               '-vf', f"setpts=N*{a.step}/30/TB,fps=30,scale={a.size.replace('x', ':')}:flags=lanczos,format=yuv420p" + subs, '-c:v', 'libx264', '-preset', 'slow', '-crf', str(a.crf),
+               '-vf', f"setpts=N*{a.step}/30/TB," + ('framerate=fps=30:interp_start=0:interp_end=255:scene=100,' if a.half else 'fps=30,') + f"scale={a.size.replace('x', ':')}:flags=lanczos,format=yuv420p" + subs, '-c:v', 'libx264', '-preset', 'slow', '-crf', str(a.crf),
                '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', '-metadata', f'title={a.title}', mp4]
         r = run(cmd)
         if r.returncode:

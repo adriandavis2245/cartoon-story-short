@@ -280,7 +280,7 @@ def main():
     for i, p in enumerate(phr):
         print(f'  {i:2d}  f{round(p["s"] * FPS):4d}-{round(p["e"] * FPS):4d}  {p["s"]:6.2f}-{p["e"]:6.2f}  {p["text"]}')
     if used == 'silence':
-        print('note: silence alignment is phrase-accurate; words inside a phrase are estimated. For exact word hits: pip install faster-whisper')
+        print('note: silence alignment: phrase starts are accurate (~0.1 s), words inside a phrase are estimated (~0.2 s). Key big hits to phrase starts (ph(i).fs) and ease mid-phrase moves. Exact words: node tools/transcribe.mjs (Whisper.cpp) or pip install faster-whisper')
 
 
 if __name__ == '__main__':

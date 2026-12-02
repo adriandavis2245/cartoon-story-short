@@ -322,6 +322,7 @@ function placeSun(P, shotId, camPos, camLook) {
 export async function init(story, opts = {}) {
   let scale = opts.scale;
   if (scale === undefined) { try { scale = parseFloat(new URLSearchParams(globalThis.location?.search || '').get('scale') || '1'); } catch { scale = 1; } }
+  let FAST = opts.fast; if (FAST === undefined) { try { FAST = new URLSearchParams(globalThis.location?.search || '').get('fast') === '1'; } catch { FAST = false; } }   // CPU renders: cheaper shadows + MSAA
   const land = (opts.format || story.FORMAT) === 'landscape', bw = land ? 1920 : 1080, bh = land ? 1080 : 1920;
   W = Math.round(bw * scale / 2) * 2; H = Math.round(bh * scale / 2) * 2; PX = Math.min(W, H) / 1080;   // pixel sizes are per 1080 short side
   // re-init safe (Remotion Studio hot reload): drop the previous world, cards and GPU targets
@@ -332,9 +333,9 @@ export async function init(story, opts = {}) {
   canvas = opts.canvas || (() => { const c = document.createElement('canvas'); document.body.appendChild(c); return c; })();
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = FAST ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; sun.shadow.mapSize.set(FAST ? 1024 : 2048, FAST ? 1024 : 2048); renderer.outputColorSpace = THREE.SRGBColorSpace;
   camera.aspect = W / H; camera.updateProjectionMatrix();
-  rtColor = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 });
+  rtColor = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: FAST ? 0 : 4 });
   rtND = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   rtInk = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType });
   Object.assign(inkMat.uniforms, {}); inkMat.uniforms.tColor.value = rtColor.texture; inkMat.uniforms.tND.value = rtND.texture; inkMat.uniforms.res.value.set(W, H); inkMat.uniforms.px.value = PX;
