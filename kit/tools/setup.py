@@ -12,6 +12,8 @@ Project layout it makes:
   node_modules -> link to the shared Remotion/three install (~/.cartoon-story-short/env, installed once)
   public/assets -> link to the models; public/voice.*, public/mix.wav are copied in by the tools
   cues.json script.txt (examples), work/ frames/ stills/ out/
+  RENDER.bat / render.sh   one-click build on the user's own GPU (tools/build_all.py: sound, render, finish, motion gate,
+                           out/REPORT.txt). Claude writes the story; the user's PC renders it, costing no Claude usage.
 
 --force refreshes engine/tools/remotion files and keeps story.js, timing.js, cues.json, script.txt and your media.
 Ends by running doctor.py (toolchain check).
@@ -99,6 +101,10 @@ def main():
     for f in ('cues.json', 'script.txt'):
         if not os.path.exists(os.path.join(P, f)):
             shutil.copy2(os.path.join(KIT, 'example', f), os.path.join(P, f))
+    for f in ('RENDER.bat', 'render.sh'):   # one-click local build (render on the user's GPU, no Claude usage)
+        shutil.copy2(os.path.join(KIT, 'launch', f), os.path.join(P, f))
+        if f.endswith('.sh'):
+            os.chmod(os.path.join(P, f), 0o755)
     for d in ('work', 'frames', 'out', 'stills', 'public'):
         os.makedirs(os.path.join(P, d), exist_ok=True)
     with open(os.path.join(P, '.kit'), 'w', encoding='utf-8') as fh:

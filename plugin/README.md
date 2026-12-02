@@ -18,12 +18,17 @@ https://github.com/adriandavis2245/cartoon-story-short on first use into `~/.car
 1. Claude asks how long the video should be.
 2. You upload your voiceover (mp3/wav) and paste the exact script. No voiceover yet? It suggests 10 ideas and writes the script.
    In PC mode give the file's location on your computer (or just say "it's in Downloads").
-3. It builds everything by itself: word timing, shot plan, 3D world and characters, stills check, sound mix,
-   render, quality checks (camera smoothness + motion gate), and delivers one clean MP4 (no captions).
+3. It builds everything by itself: word timing, shot plan, 3D world and characters, stills check and sound plan.
+4. On your own PC (Claude Code or PC mode) it then hands you the render: double-click `RENDER.bat` in the project
+   folder (macOS/Linux: `render.sh`). Your GPU makes the sound, renders, finishes and runs the quality checks,
+   which uses **no Claude usage**. Type "render done" and Claude reads the short report and delivers the MP4
+   (one clean video, no captions). If a check fails, Claude fixes the shots and you double-click again (only
+   those frames re-render).
 
 ## Tips
 - The script must match the recording word for word; the picture is timed to the words.
-- Free chat sandbox: commands are cut at 5 minutes, so Claude renders in chunks and keeps going by itself.
+- Free chat sandbox (no PC access): rendering there runs on a slow CPU and uses your usage. Commands are cut at 5 minutes,
+  so Claude renders in chunks and keeps going by itself. Running the skill on your PC (Claude Code or Desktop Commander) is free to render.
   If the chat runs out, say "continue" — it resumes from the frames already on disk.
 - Need tools on your own PC (ffmpeg, Node, Python, Playwright)? Claude asks once, then installs them (free).
 
