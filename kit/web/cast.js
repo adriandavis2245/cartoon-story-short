@@ -236,7 +236,7 @@ function hat(c, cx, cy, w, h, hat) {
 function headGear(c, cx, cy, w, h, who) {
   if ((who.extras || []).includes('glasses')) { c.strokeStyle = INK; c.lineWidth = 5; for (const s of [-1, 1]) { c.beginPath(); c.arc(cx + s * w * .27, cy - h * .02, 25, 0, 7); c.stroke(); } c.beginPath(); c.moveTo(cx - w * .27 + 25, cy - h * .05); c.lineTo(cx + w * .27 - 25, cy - h * .05); c.stroke(); }
 }
-export function headCenter(who) { const B = BUILDS[who.build || 'normal']; const hipY = DESIGN.SOLE - B.leg, shY = hipY - B.torso; return { x: 300, y: shY - B.hw * .94 / 2 + 10, w: B.hw, h: B.hw * .94 }; }
+export function headCenter(who, legs) { const B = BUILDS[who.build || 'normal']; const hipY = DESIGN.SOLE - B.leg + (legs === 'sit' ? B.leg * .45 : legs === 'kneel' ? B.leg * .25 : legs === 'jump' ? B.leg * .2 : 0), shY = hipY - B.torso; return { x: 300, y: shY - B.hw * .94 / 2 + 10, w: B.hw, h: B.hw * .94 }; }
 
 // ---------- props held in a hand ----------
 export function drawProp(c, kind, x, y, ang = 0, o = {}) {

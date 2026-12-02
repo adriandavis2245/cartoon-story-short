@@ -252,6 +252,8 @@ def resolve(at, words, offset=0.0):
         w, _, nth = at[5:].partition('#'); nth = int(nth or 1)
         nw = lambda s: re.sub(r"[^a-z0-9']", '', s.lower())
         hits = [x for x in words if nw(x['w']) == nw(w)]
+        if not hits:   # same rule as timing_lib.at(): a dash-joined word ("defect—it's") matches by its parts
+            hits = [x for x in words if any(nw(p) == nw(w) for p in re.split(r'[—–-]+', x['w']))]
         if not hits:
             sys.exit(f'cue word "{w}" not found in words.json')
         return hits[min(nth, len(hits)) - 1]['s'] + offset

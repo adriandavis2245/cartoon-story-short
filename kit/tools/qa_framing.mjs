@@ -8,7 +8,7 @@
 //   TINY     every face under 3 % of the frame width for > 3 s (characters lost in a wide)
 //   INSIDE   the camera within 0.4 m of a character (lens inside the card)
 //   CAPTION  the biggest face sits behind the caption band (y ~1170-1330 of 1920) for > 40 % of the shot (Shorts with --captions only; videos have no captions by default)
-// Faces are where the cast library draws them (cast.js headCenter), so this matches the render.
+// Faces are where the cast library draws them (cast.js headCenter, incl. sit/kneel/jump), so this matches the render.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 process.removeAllListeners('warning');
@@ -27,7 +27,7 @@ function basis(cam) {
   return { fwd, R, U, tx, ty };
 }
 function face(a) {   // head centre (world) and radius (m) of an actor
-  const who = a.who || {}, hc = C.headCenter(who), sc = a.scale || 1, B = (C.BUILDS?.[who.build || 'normal']) || { hw: 230 };
+  const who = a.who || {}, hc = C.headCenter(who, a.legs), sc = a.scale || 1, B = (C.BUILDS?.[who.build || 'normal']) || { hw: 230 };
   return { p: [a.x, (a.y || 0) + (D.SOLE - hc.y) * D.UNIT * sc, a.z], r: hc.w / 2 * D.UNIT * sc };
 }
 const report = []; let severe = 0, warn = 0;
