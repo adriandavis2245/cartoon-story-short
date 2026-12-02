@@ -213,6 +213,57 @@ def match_words(script_words, rec):
     return times
 
 
+def fit_to_pauses(audio, phrases, times):
+    """Whisper.cpp smears words over pauses (e.g. a word 'starts' 1 s early, stretched across the silence before it).
+    Snap each phrase boundary to the real pause nearby, then re-spread the phrase's words with over-long words capped."""
+    try:
+        a = load(audio, sr=16000)
+        _, _, pauses = speech_map(a, 16000)
+    except Exception:
+        return times
+    orig = [tuple(t) for t in times]
+    times = [list(t) for t in times]
+    starts, k = [], 0
+    for p in phrases:
+        starts.append(k); k += len(p['words'])
+    ends = starts[1:] + [k]
+    used = set()
+    for i in range(len(phrases) - 1):                       # boundary after phrase i
+        a_end, b_start = times[ends[i] - 1][1], times[starts[i + 1]][0]
+        best, bs = None, -1e9
+        for j, (ps, pe) in enumerate(pauses):
+            if j in used:
+                continue
+            dist = max(0.0, ps - b_start, a_end - pe)        # 0 if the pause overlaps the gap Whisper reported
+            if dist > 1.2 or ps <= times[starts[i]][0] + 0.1 or pe >= times[ends[i + 1] - 1][1] - 0.1:
+                continue
+            score = (pe - ps) - 0.8 * dist
+            if score > bs:
+                best, bs = j, score
+        if best is not None:
+            used.add(best)
+            ps, pe = pauses[best]
+            times[ends[i] - 1][1] = ps
+            times[starts[i + 1]][0] = pe
+    out = []
+    for i, p in enumerate(phrases):
+        tt = times[starts[i]:ends[i]]
+        S, E = tt[0][0], tt[-1][1]
+        if E - S < 0.05 * len(tt):
+            out += tt; continue
+        dur = []
+        for w, (s, e) in zip(p['words'], orig[starts[i]:ends[i]]):   # durations from Whisper, before snapping
+            cap = 0.12 + 0.3 * syllables(w)
+            dur.append(min(max(e - s, 0.04), cap))
+        # keep Whisper's proportions, but a word can't swallow a pause or a neighbour
+        raw_span = sum(dur)
+        t = S
+        for d in dur:
+            dd = d * (E - S) / raw_span
+            out.append([t, t + dd]); t += dd
+    return [tuple(x) for x in out]
+
+
 def align_asr(audio, phrases, method):
     script_words = [w for p in phrases for w in p['words']]
     if method == 'asr':                                   # work/asr.json from tools/transcribe.mjs (Whisper.cpp)
@@ -230,6 +281,7 @@ def align_asr(audio, phrases, method):
     times = match_words(script_words, rec)
     if times is None:
         return None
+    times = fit_to_pauses(audio, phrases, times)
     out, k = [], 0
     for p in phrases:
         n = len(p['words'])
