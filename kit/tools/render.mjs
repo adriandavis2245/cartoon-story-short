@@ -22,7 +22,8 @@ if (pos.length < 2) { console.log('usage: node tools/render.mjs <outDir> <frames
 const OUT = path.resolve(pos[0]); const SPEC = pos[1];
 const SCALE = parseFloat(flag('scale', '1')), STEP = parseInt(flag('step', '1')), RESUME = flag('resume', false) || process.env.RESUME === '1';
 const QUALITY = parseInt(flag('quality', '95')) / 100;
-const MAX_SEC = parseFloat(flag('max-seconds', '0'));   // stop cleanly after N s (for sandboxes with command time limits); re-run with --resume
+const SANDBOX = fs.existsSync('/mnt/user-data');   // Claude chat sandbox: commands are cut at ~5 min
+const MAX_SEC = parseFloat(flag('max-seconds', SANDBOX ? '270' : '0'));   // stop cleanly after N s (for sandboxes with command time limits); re-run with --resume
 let WORKERS = parseInt(flag('workers', String(Math.max(1, Math.min(4, Math.floor(os.cpus().length / 4))))));
 let CPU = !!flag('cpu', false);
 fs.mkdirSync(OUT, { recursive: true });

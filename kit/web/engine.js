@@ -277,6 +277,19 @@ export const lib = {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: o.size || 1.5, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
     pts.position.set(x, y, z); pts.userData.nd = 'hide'; pts.userData.spin = o.spin ?? 0.0028; scene.add(pts); return pts; },
+  /** rain({amount=1 | f => 0..1, speed=1, slant=0.08, near=3.2, far=7.5}) -> Group: cartoon rain as two scrolling streak sheets
+   *  riding in front of the lens (near = big fast streaks, far = fine ones). It is real full-frame motion (thin 1-px line rain is
+   *  invisible to the motion gate and to phone viewers). Set `.userData.rain.amount` in worldAt, or pass a function of f. */
+  rain(o = {}) { const grp = new THREE.Group(); grp.userData.rain = { amount: o.amount ?? 1, speed: o.speed ?? 1 }; grp.userData.nd = 'hide'; scene.add(grp);
+    [[o.near ?? 3.2, 1.6, 11, 0.07, 0.4], [o.far ?? 7.5, 2.4, 23, 0.045, 0.45]].forEach(([d, rep, seed, sp, op]) => {
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const c = cv.getContext('2d'); let q = seed; const r = () => ((q = (q * 16807) % 2147483647) / 2147483647); c.lineCap = 'round';
+      for (let i = 0; i < 60; i++) { const x = r() * 256, y = r() * 512, L = 30 + r() * 50; c.strokeStyle = `rgba(${o.color || '225,235,248'},${0.3 + r() * 0.45})`; c.lineWidth = 1 + r() * 1.2;
+        for (const oy of [0, 512]) { c.beginPath(); c.moveTo(x, y - oy); c.lineTo(x - L * (o.slant ?? 0.08), y + L - oy); c.stroke(); } }
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep);
+      const h = 2 * d * Math.tan(THREE.MathUtils.degToRad(32)) * 1.3;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(h * 1.2, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: op }));
+      m.position.z = -d; m.renderOrder = 999; m.frustumCulled = false; m.userData.nd = 'hide'; m.userData.sheet = { sp, op }; grp.add(m); });
+    return grp; },
   ring(n, r, fn) { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + R(i) * .3; fn(Math.sin(a) * r * (0.85 + R(i * 5) * .3), Math.cos(a) * r * (0.85 + R(i * 9) * .3), i); } },
 };
 
@@ -341,12 +354,13 @@ function drawFrame(f, target = null) {
   const { cardTint } = setLight(P, 0, camPos, camLook); cardTint.lerp(new THREE.Color(1, 1, 1), 1 - (S.cardLight ?? 0.35)); placeSun(P, shot.id, camPos, camLook);
   // world animation
   if (S.worldAt) S.worldAt(f, WORLD, { THREE, scene, camera, M });
-  scene.traverse(o => { if (o.userData.flowTex) { o.userData.flowTex.offset.set(f * o.userData.flow[0], f * o.userData.flow[1]); } if (o.userData.spin && o.isPoints) { o.rotation.set(0.2 + f * o.userData.spin * 0.6, f * o.userData.spin, 0); o.material.opacity = 0.75 + 0.2 * Math.sin(f * 0.21); } if (o.userData.cloud) { o.userData.base = o.userData.base || o.position.clone(); o.position.set(o.userData.base.x + f * 0.06, o.userData.base.y, o.userData.base.z); o.lookAt(camPos); o.material.color.set(P.card); } });   // clouds always drift
+  scene.traverse(o => { if (o.userData.flowTex) { o.userData.flowTex.offset.set(f * o.userData.flow[0], f * o.userData.flow[1]); } if (o.userData.spin && o.isPoints) { o.rotation.set(0.2 + f * o.userData.spin * 0.6, f * o.userData.spin, 0); o.material.opacity = 0.75 + 0.2 * Math.sin(f * 0.21); } if (o.userData.rain) { const R0 = o.userData.rain, amt = typeof R0.amount === 'function' ? R0.amount(f) : R0.amount; o.position.copy(camera.position); o.quaternion.copy(camera.quaternion); o.visible = amt > 0.02;
+    for (const m of o.children) { const sh = m.userData.sheet; m.material.map.offset.set(-f * sh.sp * 0.07 * R0.speed, f * sh.sp * R0.speed); m.material.opacity = sh.op * Math.min(1, amt * 1.3); } } if (o.userData.cloud) { o.userData.base = o.userData.base || o.position.clone(); o.position.set(o.userData.base.x + f * 0.06, o.userData.base.y, o.userData.base.z); o.lookAt(camPos); o.material.color.set(P.card); } });   // clouds always drift
   // cards
   for (const c of cards.values()) { c.used = false; }
   for (const a of (S.actorsAt ? S.actorsAt(f) : [])) {
     const seed = a.seed ?? hashStr(a.id), life = M.idle(f, seed);
-    const opts = { arms: Array.isArray(a.arms) ? a.arms.map(p => p.map(v => Math.round(v))) : a.arms, legs: a.legs, phase: a.phase !== undefined ? M.q(a.phase, 0.05) : undefined, face: a.face, look: a.look, prop: a.prop, propL: a.propL, propOpts: a.propOpts, propOptsL: a.propOptsL,
+    const opts = { arms: Array.isArray(a.arms) ? a.arms.map(p => p.map(v => Math.round(v))) : a.arms, legs: a.legs, phase: a.phase !== undefined ? M.q(a.phase, 0.05) : undefined, face: a.face, look: a.look, prop: a.prop, propL: a.propL, propOpts: a.propOpts, propOptsL: a.propOptsL, mirror: a.flip ? true : undefined,
       propAng: a.propAng !== undefined ? Math.round(a.propAng) : undefined, propAngL: a.propAngL, headTilt: Math.round(a.headTilt || 0), bob: M.q(a.bob || 0, .1), tears: a.tears,
       blink: a.blink ?? (a.noBlink ? false : M.blinkAt(f, seed)), f: (a.arms === 'wave' || a.arms === 'dig' || a.face === 'talk' || a.face === 'cry' || a.tears) ? f : 0 };
     let card = cards.get(a.id) || makeCard(a.id, DESIGN.CARD_W, DESIGN.CARD_H, 1200, 2000, (1000 - DESIGN.SOLE) * DESIGN.UNIT);

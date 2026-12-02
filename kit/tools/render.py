@@ -39,7 +39,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('out'); ap.add_argument('frames')
     ap.add_argument('--scale', type=float, default=1.0); ap.add_argument('--workers', type=int, default=1)
     ap.add_argument('--resume', action='store_true'); ap.add_argument('--cpu', action='store_true')
-    ap.add_argument('--quality', type=int, default=95); ap.add_argument('--max-seconds', type=float, default=0)
+    ap.add_argument('--quality', type=int, default=95); ap.add_argument('--max-seconds', type=float, default=270 if os.path.exists('/mnt/user-data') else 0)
     a = ap.parse_args()
     try:
         from playwright.sync_api import sync_playwright

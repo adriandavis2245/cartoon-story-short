@@ -23,7 +23,7 @@
 Units are metres. +Y is up. Characters stand on y=0 unless you give them `y`. Cameras usually look toward −Z.
 
 ## Timing helpers (`timing_lib.js`), so you never hard-code frames
-- `at('word', nth=1, edge='s', lead=2)` gives the frame where the word starts, 2 frames early (reactions land 0-3 f before the word). Use `edge='e'` for the word's end.
+- `at('word', nth=1, edge='s', lead=2)` gives the frame where the word starts, 2 frames early (reactions land 0-3 f before the word). Use `edge='e'` for the word's end. Dash-joined words match by each part too: `at('flood')` finds "flood—and", `at('looking')` finds "flooded-looking".
 - `ph(i)` gives phrase i `{text, fs, fe}` in frames. Phrases split at `. , ! ? ; : —`.
 - `stresses(a, b)` gives frames of long (stressed) words in a range, for head nods.
 - `WORDS`, `PHRASES`, `FRAMES`.
@@ -65,18 +65,19 @@ A card is 1.35 × 2.25 m. An adult is about 1.65 m tall. Use `scale` for kids an
 
 **face**: `neutral happy laugh grin sad cry angry shout surprised shock scared worried smug determined stubborn squint sleepy snore dizzy love confused talk`
 
-**props** (drawn in the right hand; use `propL` for the left): `sword spear shovel hammer pickaxe book scroll mug torch lantern bag flag sign umbrella coin key letter rod bucket`. Text goes in `propOpts:{text}`.
+**props** (drawn in the right hand; use `propL` for the left): `sword spear shovel hammer pickaxe book scroll mug torch lantern bag flag sign umbrella coin key letter rod bucket`. Text goes in `propOpts:{text}`. A held `sign` is drawn in front of the arms, shrinks its text to fit (about 12 characters per line at a readable size; `
+` gives two lines) and never mirrors on a `flip:true` character.
 
 ## Effects / animals: `fxAt(f)` items
 `{ type, x, y, z, size=1 /*m*/, t /*0..1 progress*/, id /*stable id for animals*/, flip, species, color, unlit }`
-- types: `dust smoke sparkle zzz exclaim question sweat hearts splash stars speed note drop coin leaf swirl boom animal`
+- types: `dust smoke sparkle zzz exclaim question sweat hearts splash stars speed note drop coin leaf swirl boom animal` (`swirl` is a dark cartoon "dizzy" spiral, not a whirlpool: for draining water use small `splash` loops)
 - `type:'animal'` takes `species: frog bird chicken cat dog sheep crab fish gull` (bird/gull wings, dog tail, crab claws and fish tail animate). Give each one a stable `id`.
 - Drive `t` with `M.prog(f, start, end)`. Looping effects use `(f % 30) / 30`.
 
 ## World: `buildWorld({lib, tbox, toon, add, tex, unlit, THREE, M, scene, camera, model})` (may be async)
 - `lib.ground(size, 'grass'|'sand'|'dirt'|'stone'|'snow'|..., {tile, texOpts:{color}})`
 - `lib.hill(x, z, r, color)`, `lib.mountain(x, z, r, h, {color, snow, round})`, `lib.tree(x, z, {type:'round'|'pine'|'cypress'|'palm', s, color})`, `lib.bush`, `lib.rock`
-- `lib.house(x, z, {w, d, h, wall, roof, door, wallTex:'plaster'|'brick'|'stone', ry, chimney})`, `lib.well(x, z)` (returns `.userData.water`), `lib.fence(x0, z0, x1, z1)`, `lib.water(x, z, w, d, {flow=[0.005,0.003], y, color})` (the texture flows every frame: cheap background life), `lib.starfield(x, y, z, {n=9000, r=150, size=1.5, spin=0.0028})` (drifting, twinkling star shell around a space set; call twice with different `r`/`spin` for parallax)
+- `lib.house(x, z, {w, d, h, wall, roof, door, wallTex:'plaster'|'brick'|'stone', ry, chimney})`, `lib.well(x, z)` (returns `.userData.water`), `lib.fence(x0, z0, x1, z1)`, `lib.water(x, z, w, d, {flow=[0.005,0.003], y, color})` (the texture flows every frame: cheap background life), `lib.starfield(x, y, z, {n=9000, r=150, size=1.5, spin=0.0028})` (drifting, twinkling star shell around a space set; call twice with different `r`/`spin` for parallax), `lib.rain({amount = 1 | f => 0..1, speed, slant})` (cartoon rain: two scrolling streak sheets that ride in front of the lens; pass a function of `f` or set `.userData.rain.amount` in `worldAt` to fade it; this is what makes storm shots pass the motion gate, while thin 1-px line rain is invisible to it)
 - `lib.sign('TEXT\nLINE 2', {x, z, ry, w, post, style:'wood'|'paper'|'carved'})` makes diegetic text that always reads the right way round.
 - `lib.clouds(n, {arc:[a0,a1], dist, h})` and `lib.ring(n, r, (x, z, i) => ...)`
 - `tbox(w, h, d, 'planks'|'stone'|'brick'|'plaster'|'roof'|'marble'|'metal'|..., {x, y, z, ry, tile, texOpts:{color}, parent})` makes a textured box with its bottom at y and constant texel density.

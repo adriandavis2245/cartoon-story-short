@@ -253,9 +253,14 @@ export function drawProp(c, kind, x, y, ang = 0, o = {}) {
     case 'mug': R(-22, -30, 44, 56, o.color || '#d9cbb0', 8); c.beginPath(); c.arc(26, -2, 14, -1.4, 1.4); c.lineWidth = 6; c.stroke(); break;
     case 'torch': R(-6, -120, 12, 130, '#6b4a2b', 3); c.beginPath(); c.moveTo(0, -200); c.quadraticCurveTo(40, -140, 0, -118); c.quadraticCurveTo(-40, -140, 0, -200); fillStroke(c, '#f39c12', 5); c.fillStyle = '#ffe08a'; c.beginPath(); c.ellipse(0, -140, 10, 18, 0, 0, 7); c.fill(); break;
     case 'lantern': c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 20); c.stroke(); R(-24, 20, 48, 60, '#ffd36b', 8); break;
-    case 'bag': c.beginPath(); c.moveTo(-34, 10); c.quadraticCurveTo(-50, 90, 0, 96); c.quadraticCurveTo(50, 90, 34, 10); c.closePath(); fillStroke(c, o.color || '#b08a5f'); c.font = '900 40px sans-serif'; c.fillStyle = INK; c.textAlign = 'center'; if (o.text) c.fillText(o.text, 0, 70); break;
+    case 'bag': c.beginPath(); c.moveTo(-34, 10); c.quadraticCurveTo(-50, 90, 0, 96); c.quadraticCurveTo(50, 90, 34, 10); c.closePath(); fillStroke(c, o.color || '#b08a5f'); c.font = '900 40px sans-serif'; c.fillStyle = INK; c.textAlign = 'center'; if (o.text) { if (o.mirror) c.scale(-1, 1); c.fillText(o.text, 0, 70); } break;
     case 'flag': R(-5, -260, 10, 270, '#8a6236', 3); c.beginPath(); c.moveTo(5, -255); c.quadraticCurveTo(70, -270, 130, -240); c.lineTo(130, -170); c.quadraticCurveTo(70, -200, 5, -185); c.closePath(); fillStroke(c, o.color || '#c0392b', 5); break;
-    case 'sign': R(-6, -40, 12, 120, '#8a6236', 3); R(-110, -150, 220, 120, '#efe0bd', 8); if (o.text) { c.fillStyle = INK; c.font = `900 ${o.size || 44}px "Trebuchet MS", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(o.text, 0, -90); } break;
+    case 'sign': R(-6, -40, 12, 120, '#8a6236', 3); R(-110, -150, 220, 120, '#efe0bd', 8); if (o.text) {   // auto-fit: shrink until every line fits the board; a newline makes two lines
+        const lines = String(o.text).split(/\n/).slice(0, 2); let sz = o.size || 44; c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle';
+        const fit = () => { c.font = `900 ${sz}px "Trebuchet MS", sans-serif`; return Math.max(...lines.map(l => c.measureText(l).width)) <= 192 && sz * 1.05 * lines.length <= 108; };
+        while (!fit() && sz > 16) sz -= 2;
+        if (o.mirror) c.scale(-1, 1);   // a flipped card would mirror the text: flip it back
+        lines.forEach((l, i) => c.fillText(l, 0, -90 + (i - (lines.length - 1) / 2) * sz * 1.05)); } break;
     case 'umbrella': R(-4, -200, 8, 210, '#3b2a22', 3); c.beginPath(); c.moveTo(-140, -190); c.quadraticCurveTo(0, -330, 140, -190); c.quadraticCurveTo(70, -215, 0, -190); c.quadraticCurveTo(-70, -215, -140, -190); fillStroke(c, o.color || '#2c3e50', 5); break;
     case 'coin': c.beginPath(); c.arc(0, 0, 22, 0, 7); fillStroke(c, '#f1c40f', 5); break;
     case 'key': c.beginPath(); c.arc(0, -40, 18, 0, 7); fillStroke(c, '#e0b84a', 5); R(-4, -22, 8, 70, '#e0b84a', 2); R(4, 30, 16, 8, '#e0b84a', 2); break;
@@ -288,11 +293,12 @@ export function drawCharacter(c, who0, o = {}) {
   const aL = armPts(cx - sx, shY + 22, -1, pose[0][0] + (o.arms === 'run' ? -ph : 0), pose[0][1]);
   const aR = armPts(cx + sx, shY + 22, 1, pose[1][0] + ph, pose[1][1]);
   const handL = aL[2], handR = aR[2];
-  if (o.prop) drawProp(c, o.prop, handR[0], handR[1], o.propAng ?? 0, o.propOpts || {});
-  if (o.propL) drawProp(c, o.propL, handL[0], handL[1], o.propAngL ?? 0, o.propOptsL || {});
+  if (o.prop && o.prop !== 'sign') drawProp(c, o.prop, handR[0], handR[1], o.propAng ?? 0, { ...(o.propOpts || {}), mirror: o.mirror });
+  if (o.propL) drawProp(c, o.propL, handL[0], handL[1], o.propAngL ?? 0, { ...(o.propOptsL || {}), mirror: o.mirror });
   const sleeve = shade((who.top && who.top.color) || '#3f7fbf', -0.05);
   for (const a of [aL, aR]) { stick(c, a); if (who.sleeves !== false) stick(c, [a[0], [a[0][0] + (a[1][0] - a[0][0]) * .45, a[0][1] + (a[1][1] - a[0][1]) * .45]], 30, INK), stick(c, [a[0], [a[0][0] + (a[1][0] - a[0][0]) * .45, a[0][1] + (a[1][1] - a[0][1]) * .45]], 18, sleeve); }
   dot(c, handL[0], handL[1], 12); dot(c, handR[0], handR[1], 12);
+  if (o.prop === 'sign') { drawProp(c, 'sign', handR[0], handR[1], o.propAng ?? 0, { ...(o.propOpts || {}), mirror: o.mirror }); dot(c, handL[0], handL[1], 12); dot(c, handR[0], handR[1], 12); }   // signs go in front of the sleeves so their text is never covered
   if (o.arms === 'thumb') { stick(c, [[handR[0], handR[1]], [handR[0], handR[1] - 24]], 9); }
   // head
   c.save(); c.translate(hcx, hcy + hh); c.rotate(rad(o.headTilt || 0)); c.translate(-hcx, -(hcy + hh));

@@ -75,4 +75,5 @@ Sources consulted (2026): [vidIQ: get more views on Shorts](https://vidiq.com/bl
 - **Ending:** the biggest image of the video (a pull-back, a spectacle) and a reaction, landing on the final word. No "follow for part 2".
 - **Sound:** music under the voice (−18 dB), SFX on actions (≈ −14 dB, peaks ≤ −10 dB), voice compressed 3:1, master −14 LUFS.
 - **Check it:** `python tools/qa_motion.py out/<slug>.mp4` must PASS (it prints the weak seconds to fix).
+- **How the gate sees motion:** it shrinks the video to 180x320 and counts pixels that move *differently from the camera*. So a pan alone adds little; a dolly or crane with near and far objects (parallax) adds a lot. Thin things (1-px rain lines, tiny distant birds) vanish at that size. Big fixes for "avg moving area": `lib.rain` in storms, flowing water (`lib.water` with `flow` ≈ [0.015, 0.006]) over large areas, crowds or flocks, and closer cameras on moving things.
 

@@ -8,7 +8,8 @@ export const PHRASES = T.phrases.map((p, i) => ({ ...p, i, fs: Math.round(p.s * 
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9']/g, '');
 /** Frame where `word` starts (nth occurrence, 1-based). edge 'e' = where it ends. lead = frames to land early (default 2). */
 export function at(word, nth = 1, edge = 's', lead = 2) {
-  const hits = WORDS.filter(w => norm(w.w) === norm(word));
+  // a word glued to its neighbour by a dash ("flood—and", "flooded-looking") matches each part as well as the whole
+  const hits = WORDS.filter(w => norm(w.w) === norm(word) || String(w.w).split(/[—–-]+/).some(part => norm(part) === norm(word)));
   if (!hits.length) throw new Error(`timing: word "${word}" not in script`);
   const w = hits[Math.min(nth, hits.length) - 1];
   return Math.max(0, (edge === 'e' ? w.fe : w.fs) - lead);
