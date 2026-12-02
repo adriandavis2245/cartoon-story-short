@@ -7,8 +7,15 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const steps = [['syntax', 'check.mjs'], ['camera', 'qa_camera.mjs'], ['framing', 'qa_framing.mjs']];
+const steps = [['syntax', 'check.mjs'], ['camera', 'qa_camera.mjs'], ['framing', 'qa_framing.mjs'], ['cues', 'qa_cues.mjs']];
 let fail = 0;
+try {   // the shot table (id start-end), so stills and fixes can target frames without another lookup
+  const { pathToFileURL } = await import('node:url');
+  process.removeAllListeners('warning');
+  const S = await import(pathToFileURL(path.resolve('web/story.js')).href);
+  console.log('shots: ' + S.SHOTS.map(s => `${s.id} ${s.a}-${s.b}`).join(' | '));
+  console.log('stills (mid of each shot + joins): ' + [...new Set(S.SHOTS.flatMap(s => [Math.round((s.a + s.b) / 2), s.a + 4]))].sort((a, b) => a - b).join(','));
+} catch { /* syntax step below reports it */ }
 for (const [name, file] of steps) {
   const r = spawnSync(process.execPath, ['--no-warnings', path.join(HERE, file)], { encoding: 'utf8' });
   const out = ((r.stdout || '') + (r.stderr || '')).split('\n').filter(l => l.trim() && !/MODULE_TYPELESS|Reparsing|To eliminate|trace-warnings/.test(l));

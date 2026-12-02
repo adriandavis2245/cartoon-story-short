@@ -88,6 +88,11 @@ function turnLook(from, to, pos, t) {
  *   (top story Shorts: roll changing on ~38% of frames, small handheld jitter). drift: false for a locked tripod; a number scales it.
  */
 export function camFromKeys(keys, f, opt = {}) {
+  // a key whose f is undefined/NaN (e.g. W.typo) or out of order silently freezes the camera for seconds: fail loudly instead
+  for (let k = 0; k < keys.length; k++) {
+    if (!Number.isFinite(keys[k].f)) throw new Error(`camera key #${k + 1} has f = ${keys[k].f} (an undefined W.<word>? add it to W)`);
+    if (k && keys[k].f < keys[k - 1].f) throw new Error(`camera keys out of order: key #${k + 1} f=${keys[k].f} comes before key #${k} f=${keys[k - 1].f}`);
+  }
   let i = 0;
   while (i + 1 < keys.length && keys[i + 1].f <= f) i++;
   const base = keys[i], next = keys[i + 1];
