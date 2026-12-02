@@ -4,7 +4,7 @@
 
 Project layout it makes:
   web/            engine.js cast.js paint.js motion.js timing_lib.js main.js index.html vendor/   (engine: don't edit)
-  web/sets.js     ready-made sets at cartoon scale (sky, airliner, plane/train/bus cabin, lab/classroom/office) + camera helpers
+  web/sets.js     ready-made sets at cartoon scale (sky, airliner, plane/train/bus cabin, lab/classroom/office, street, living room/kitchen) + camera helpers
   web/story.js    the example story — REPLACE with the new story (the only code file you edit)
   web/assets  ->  link to the kit's 3D models (not copied)
   tools/          timing transcribe audio mix render sheet finish test_voice doctor

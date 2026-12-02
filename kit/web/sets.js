@@ -215,3 +215,97 @@ export function room(ctx, o = {}) {
   const shots = { board: { pos: [bl[0] + 0.8, bl[1] + 0.5, bl[2] + bd], look: bl, fov: 44 } };
   return { group, board, spots, shots, update(f) { for (const a of anim) a(f); } };
 }
+
+// ---------- STREET: a town street seen from the near sidewalk, traffic passing BEHIND the characters ----------
+const SHOPS = ['BAKERY', 'BANK', 'CAFE', 'BOOKS', 'TOYS', 'PIZZA', 'SHOES', 'FLOWERS', 'HOTEL', 'MARKET'];
+const FACADES = ['#e07a5f', '#f2cc8f', '#81b29a', '#9fb7d9', '#e9c46a', '#c98bb9', '#f4a261', '#a8dadc'];
+function car(ctx, parent, color) {
+  const { THREE, add, toon, tbox } = ctx, g = new THREE.Group(); parent.add(g);
+  tbox(3.6, 0.75, 1.7, toon({ color }), { parent: g, y: 0.35 });
+  tbox(2.0, 0.65, 1.5, toon({ color }), { parent: g, x: -0.2, y: 1.1 });
+  for (const sz of [-1, 1]) tbox(1.7, 0.42, 0.04, toon({ color: '#cfe8ff', emissive: '#9cc9ff', emissiveI: 0.3 }), { parent: g, x: -0.2, y: 1.2, z: sz * 0.76 });
+  for (const [wx, wz] of [[-1.15, -0.85], [-1.15, 0.85], [1.15, -0.85], [1.15, 0.85]]) add(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 18), toon({ color: '#22252c' }), { parent: g, x: wx, y: 0.36, z: wz, rx: Math.PI / 2 });
+  for (const sz of [-0.5, 0.5]) add(new THREE.SphereGeometry(0.12, 10, 8), toon({ color: '#fff3c4', emissive: '#ffe9a0', emissiveI: 0.8 }), { parent: g, x: 1.8, y: 0.75, z: sz });
+  return g;
+}
+/** street(ctx, {x=0, z=0, w=40, shops:[names], cars=2, night=false}) -> { group, update(f), spots, shops:[{x, name}] }
+ *  Near sidewalk z-1.5..z+10 (camera room), road z-8..z-1.5 with cars looping both ways (background life),
+ *  far sidewalk and a row of shop fronts (signs from `shops`) at z-10. spots: 4 standing places on the near sidewalk at z-0.5. */
+export function street(ctx, o = {}) {
+  const { THREE, scene, add, toon, tbox, lib } = ctx, X = o.x || 0, Z = o.z || 0, w = o.w || 40, names = o.shops || SHOPS;
+  const group = new THREE.Group(); group.position.set(X, 0, Z); scene.add(group); const P = { parent: group, cast: false };
+  tbox(w + 20, 0.12, 11.5, toon({ tex: 'stone', texOpts: { color: '#c9c3b6', rows: 6 } }), { ...P, y: -0.1, z: 4.25, tile: 1.2 });
+  tbox(w + 20, 0.04, 6.5, toon({ color: '#3d4048' }), { ...P, y: -0.1, z: -4.75 });
+  for (let x = -w / 2 - 10; x < w / 2 + 10; x += 3) tbox(1.6, 0.02, 0.16, toon({ color: '#f4e4a0' }), { ...P, x, y: -0.06, z: -4.75 });
+  tbox(w + 20, 0.16, 0.25, toon({ color: '#a59f92' }), { ...P, y: -0.1, z: -1.55 });
+  tbox(w + 20, 0.12, 2.2, toon({ tex: 'stone', texOpts: { color: '#c9c3b6', rows: 3 } }), { ...P, y: -0.1, z: -9.1, tile: 1.2 });
+  const shops = []; let x = -w / 2, i = 0;
+  while (x < w / 2) {
+    const bw = 4.5 + ((i * 37) % 5) * 0.4, bh = 6 + ((i * 53) % 4) * 1.3, col = FACADES[i % FACADES.length], cx = x + bw / 2;
+    tbox(bw - 0.1, bh, 3, toon({ tex: 'plaster', texOpts: { color: col } }), { ...P, x: cx, z: -11.7, tile: 3 });
+    tbox(bw - 0.1, 0.3, 0.4, toon({ color: '#f7f2e8' }), { ...P, x: cx, y: bh - 0.3, z: -10.1 });
+    tbox(1.1, 2.1, 0.1, toon({ tex: 'planks', texOpts: { color: '#6b4a2a', rows: 1 } }), { ...P, x: cx - bw * 0.25, z: -10.15 });
+    tbox(bw * 0.4, 1.6, 0.06, toon({ color: '#cfe6f7', emissive: '#bfe0ff', emissiveI: 0.25 }), { ...P, x: cx + bw * 0.15, y: 0.6, z: -10.15 });
+    for (let r = 0; r < Math.floor((bh - 3.6) / 1.5); r++) for (const sx of [-0.28, 0, 0.28]) tbox(0.8, 0.9, 0.06, toon({ color: '#2b3550' }), { ...P, x: cx + sx * bw, y: 3.6 + r * 1.5, z: -10.15 });
+    add(new THREE.BoxGeometry(bw * 0.8, 0.08, 1.1), toon({ color: i % 2 ? '#e63946' : '#2a9d8f' }), { ...P, x: cx, y: 2.55, z: -9.65, rx: 0.35 });
+    const name = names[i % names.length];
+    lib.sign(name, { x: X + cx, y: 2.75, z: Z - 10.12, w: Math.min(bw * 0.7, 3.2), post: 0 });
+    shops.push({ x: X + cx, name }); x += bw; i++;
+  }
+  for (const sx of [-1, 1]) { const lx = sx * 7;   // lamps away from the spots: posts must not cross faces
+    add(new THREE.CylinderGeometry(0.07, 0.09, 4.2, 10), toon({ color: '#2f3540' }), { ...P, x: lx, y: 2.1, z: -1.3 });
+    add(new THREE.SphereGeometry(0.26, 14, 10), toon({ color: '#fff4c8', emissive: '#ffe08a', emissiveI: o.night ? 1.2 : 0.3 }), { ...P, x: lx, y: 4.3, z: -1.3 }); }
+  for (const tx of [-w / 2 + 3, -12, 12, w / 2 - 3]) lib.tree(X + tx, Z - 9.2, { s: 1.1 });
+  const cars = [], COLS = ['#e63946', '#4d8fff', '#f6c445', '#3db37a', '#ffffff', '#9b5de5'];
+  for (let k = 0; k < (o.cars ?? 2) * 2; k++) { const dir = k % 2 ? -1 : 1, c = car(ctx, group, COLS[k % COLS.length]); c.rotation.y = dir > 0 ? 0 : Math.PI;
+    cars.push({ c, dir, z: dir > 0 ? -3.3 : -6.2, off: k * 23, speed: 0.16 + (k % 3) * 0.03 }); }
+  const span = w + 30;
+  return { group, shops, spots: [-3, -1.2, 1.2, 3].map(dx => ({ x: X + dx, z: Z - 0.5, legs: 'stand' })),
+    update(f) { for (const k of cars) { const u = ((k.off + f * k.speed) % span + span) % span - span / 2; k.c.position.set(k.dir * u, 0, k.z); } } };
+}
+
+// ---------- HOME: living room or kitchen ----------
+/** home(ctx, {x=0, z=0, kind:'living'|'kitchen', w=12, wall, view:'country'|'city'}) -> { group, update(f), spots }
+ *  Back wall z-5 with a window (drifting clouds), floor to z+9. living: sofa with 2 seats (spots[0..1], legs 'sit', sofa
+ *  behind them), a standing spot (spots[2]), TV glow, lamp, rug, plant. kitchen: counter, stove with a rattling pot lid,
+ *  fridge, 2 standing spots in front of the counter. Furniture is always behind the spots. */
+export function home(ctx, o = {}) {
+  const { THREE, scene, add, toon, tbox, lib } = ctx, X = o.x || 0, Z = o.z || 0, w = o.w || 12, kind = o.kind || 'living';
+  const group = new THREE.Group(); group.position.set(X, 0, Z); scene.add(group); const P = { parent: group, cast: false };
+  const wallM = toon({ tex: 'plaster', texOpts: { color: o.wall || (kind === 'kitchen' ? '#f6e7c1' : '#cfe3d4') } });
+  tbox(w + 4, 0.1, 14, toon({ tex: kind === 'kitchen' ? 'marble' : 'planks', texOpts: { color: kind === 'kitchen' ? '#e9e4da' : '#b07d4f' } }), { ...P, y: -0.1, z: 2, tile: 2 });
+  add(new THREE.PlaneGeometry(w + 4, 7), wallM, { ...P, y: 3.5, z: -5 });
+  for (const sx of [-1, 1]) add(new THREE.PlaneGeometry(14, 7), wallM, { ...P, x: sx * (w / 2 + 2), y: 3.5, z: 2, ry: -sx * Math.PI / 2 });
+  tbox(w + 4, 0.18, 0.06, toon({ color: '#f7f2e8' }), { ...P, y: 0, z: -4.97 });
+  const viewT = viewTex(THREE, o.view || 'country'); viewT.repeat.set(0.35, 1);
+  const wx = -1.6, wy = 2.6;
+  add(new THREE.PlaneGeometry(2.6, 1.7), new THREE.MeshBasicMaterial({ map: viewT, fog: false }), { ...P, x: wx, y: wy, z: -4.95, nd: 'hide' });
+  for (const [dx, dy, ww, hh] of [[0, 0.9, 2.8, 0.12], [0, -0.9, 2.9, 0.16], [-1.35, 0, 0.12, 1.9], [1.35, 0, 0.12, 1.9], [0, 0, 0.06, 1.7]])
+    tbox(ww, hh, 0.1, toon({ color: '#f7f2e8' }), { ...P, x: wx + dx, y: wy + dy - hh / 2, z: -4.9 });
+  const anim = [f => { viewT.offset.x = f * 0.0005; }], spots = [];
+  if (kind === 'living') {
+    const sofa = toon({ tex: 'fabric', texOpts: { color: '#e07a5f' } });
+    tbox(3.2, 0.45, 0.9, sofa, { ...P, x: -1.0, z: -3.75 }); tbox(3.2, 0.75, 0.3, sofa, { ...P, x: -1.0, y: 0.45, z: -4.1 });
+    for (const sx of [-1, 1]) tbox(0.3, 0.75, 0.9, sofa, { ...P, x: -1.0 + sx * 1.6, z: -3.75 });
+    spots.push({ x: X - 1.75, z: Z - 3.2, legs: 'sit' }, { x: X - 0.25, z: Z - 3.2, legs: 'sit' }, { x: X + 2.6, z: Z - 2.6, legs: 'stand' });
+    add(new THREE.CircleGeometry(1, 40).scale(2.6, 1.4, 1), toon({ color: '#f2cc8f' }), { ...P, x: -0.6, y: 0.01, z: -1.6, rx: -Math.PI / 2 });
+    tbox(1.6, 0.95, 0.05, toon({ color: '#1d2027' }), { ...P, x: 3.4, y: 1.3, z: -4.94 });
+    const tv = add(new THREE.PlaneGeometry(1.45, 0.82), toon({ color: '#7fd1ff', emissive: '#4fb0ff', emissiveI: 0.8 }), { ...P, x: 3.4, y: 1.775, z: -4.91 });
+    anim.push(f => { tv.material.emissiveIntensity = 0.6 + 0.25 * Math.abs(Math.sin(f * 0.17)); });
+    add(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 8), toon({ color: '#2f3540' }), { ...P, x: -3.3, y: 0.8, z: -4.3 });
+    add(new THREE.CylinderGeometry(0.22, 0.32, 0.4, 16, 1, true), toon({ color: '#fff3c4', emissive: '#ffe08a', emissiveI: 0.6, side: THREE.DoubleSide }), { ...P, x: -3.3, y: 1.75, z: -4.3 });
+  } else {
+    tbox(5.6, 0.95, 0.75, toon({ tex: 'planks', texOpts: { color: '#8fb9c9', rows: 2 } }), { ...P, x: 0.4, z: -4.6 });
+    tbox(5.7, 0.06, 0.8, toon({ tex: 'marble', texOpts: { color: '#f2efe9' } }), { ...P, x: 0.4, y: 0.95, z: -4.6 });
+    tbox(1.0, 2.1, 0.8, toon({ color: '#eef2f5' }), { ...P, x: 3.8, z: -4.6 }); tbox(0.05, 0.6, 0.05, toon({ color: '#9aa3ad' }), { ...P, x: 3.4, y: 1.2, z: -4.18 });
+    for (const sx of [-0.25, 0.25]) add(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 18), toon({ color: '#2b2f38' }), { ...P, x: 1.6 + sx * 2, y: 1.0, z: -4.6 });
+    add(new THREE.CylinderGeometry(0.26, 0.22, 0.32, 20), toon({ color: '#e63946' }), { ...P, x: 2.1, y: 1.17, z: -4.6 });
+    const lid = add(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 20), toon({ color: '#c0c6cf' }), { ...P, x: 2.1, y: 1.36, z: -4.6 });
+    anim.push(f => { lid.position.y = 1.36 + 0.03 * Math.max(0, Math.sin(f * 0.9)) * (Math.sin(f * 0.07) > 0 ? 1 : 0); lid.rotation.z = 0.06 * Math.sin(f * 0.9); });
+    ['#f6c445', '#3db37a', '#e07a5f'].forEach((c, k) => add(new THREE.SphereGeometry(0.12, 12, 10), toon({ color: c }), { ...P, x: -1.6 + k * 0.28, y: 1.08, z: -4.5 }));
+    spots.push({ x: X - 1.2, z: Z - 3.3, legs: 'stand' }, { x: X + 1.2, z: Z - 3.3, legs: 'stand' });
+  }
+  lib.bush(X + w / 2 - 0.6, Z - 4.3, 1.1);
+  tbox(1.0, 0.8, 0.05, toon({ color: '#8a5a2c' }), { ...P, x: kind === 'living' ? 1.1 : -3.6, y: 2.4, z: -4.95 });
+  return { group, spots, update(f) { for (const a of anim) a(f); } };
+}

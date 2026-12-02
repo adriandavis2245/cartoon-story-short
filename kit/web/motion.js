@@ -60,7 +60,8 @@ function creepState(k, frames) {
   // the push-in travels a fraction of the look distance, but never more than of ~6 m: a key that looks at something far
   // away (the Moon, a mountain) must not fly the camera through the characters standing in front of it
   const c = k.creep ?? 0.0025, d = Math.hypot(k.look[0] - k.pos[0], k.look[1] - k.pos[1], k.look[2] - k.pos[2]) || 1;
-  const raw = c * Math.max(0, frames), amt = 0.3 * (1 - Math.exp(-raw / 0.3)) * Math.min(1, 6 / d);   // eases out instead of stopping dead
+  // creep < 0 slowly PULLS BACK instead (a drifting reveal; leave room behind the camera)
+  const raw = Math.abs(c) * Math.max(0, frames), amt = Math.sign(c) * 0.3 * (1 - Math.exp(-raw / 0.3)) * Math.min(1, 6 / d);   // eases out instead of stopping dead
   return { pos: lerp3(k.pos, k.look, amt), look: k.look, fov: (k.fov ?? 40) - (k.fovCreep ?? 0) * frames, roll: k.roll ?? 0 };
 }
 

@@ -82,6 +82,7 @@ Sources consulted (2026): [vidIQ: get more views on Shorts](https://vidiq.com/bl
 
 
 ## Smooth camera (what makes it feel like a top story channel)
+- **Pull-backs:** finished Shorts are checked for pull-back frames (picture zooming out, target ≥ 14 %); push-in creeps alone score ~5 %. Plan one reveal per scene: start close on a detail and glide back to show the place (glide 20-45, same subject, no turn), or hold with `creep: -0.003`. `preflight.mjs` estimates the share before rendering and names the shots without one.
 - Each composition is reached by ONE fast eased move: `glide` 12-24 frames, `ease:'out'` (ramps up over ~4 frames, then settles), landing on the word. Then the camera creeps and drifts; it never parks.
 - Big turns (> 90 degrees) need a longer glide (20-28 frames) and usually a `via` point so the camera arcs around the subject instead of spinning in place.
 - Glides into consecutive keys must fit in the gap between them; the engine clamps them, which makes the move faster, so space keys at least ~14 frames apart.

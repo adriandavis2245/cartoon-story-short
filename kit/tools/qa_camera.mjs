@@ -29,5 +29,18 @@ for (const sh of S.SHOTS) {
   if (msg.length) bad++;
   console.log(`${(sh.id + '').padEnd(12)} f${String(sh.a).padStart(5)}-${String(sh.b).padEnd(5)} peak ${peak.toFixed(1).padStart(5)} deg/f  ${msg.length ? 'FIX ' + msg.join('; ') : 'ok'}`);
 }
+// Advisory (not a fail): pull-backs, the camera backing away along its view (or widening) without turning, so the
+// picture zooms OUT. qa_motion.py wants 'pull-back frames %' >= 14 on the finished video; it measures the whole picture's
+// flow, which people and parallax dilute, so the camera-side share is converted with 0.53 (calibrated on a finished Short:
+// 13.7 % camera -> 7.25 % measured).
+{ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], tn = c => Math.tan(((c.fov ?? 40) * Math.PI / 180) / 2);
+  let n = 0, pb = 0; const per = [];
+  for (const sh of S.SHOTS) { let k = 0; for (let f = sh.a; f < sh.b - 1; f++) { const a = S.camAt(f), b = S.camAt(f + 1); n++;
+      const da = sub(a.look, a.pos), db = sub(b.look, b.pos), La = len(da), Lb = len(db);
+      const turn = Math.acos(Math.min(1, dot(da, db) / (La * Lb))) * 180 / Math.PI, back = -dot(sub(b.pos, a.pos), da) / (La * La) + Math.log(tn(b) / tn(a));
+      if (back > 0.0008 && turn < 0.5) { pb++; k++; } } per.push([sh.id, k]); }
+  const est = 0.53 * 100 * pb / Math.max(1, n);
+  console.log(`pull-back frames ~${est.toFixed(1)}% expected in the video (aim >= 14%)` + (est < 14 ? `  ADVICE add pull-back reveals: a key that ends farther back or wider on the same subject (glide 20-45, ease 'smoother'), or creep: -0.003 on a hold. Shots with none: ${per.filter(p => !p[1]).map(p => p[0]).slice(0, 8).join(', ')}` : ''));
+}
 console.log(bad ? `\n${bad} shot(s) to smooth: lengthen the glide into the flagged key, or bring pos/look closer.` : '\nPASS camera is smooth');
 process.exit(bad ? 1 : 0);

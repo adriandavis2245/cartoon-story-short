@@ -33,6 +33,7 @@ If the script changes, re-run `timing.py`. Every shot moves with the words autom
 ## Motion (`motion.js`, import as `M`)
 - Easing: `smooth smoother easeIn easeOut back spring`. `M.prog(f, a, b)` gives 0..1. `M.pulse(f, at, len)` gives a 0→1→0 bump.
 - `M.camFromKeys(keys, f, {kicks})`. Each key is `{f, pos, look, fov=40, roll=0, glide, ease:'smoother'|'out'|'in'|'back'|'spring', via:[[x,y,z]...], creep=0.0025, cut}`.
+  - `creep` (default 0.0025) is the slow push-in during a hold; a NEGATIVE creep (e.g. −0.003) slowly pulls back instead, a drifting reveal (leave room behind the camera).
   - The move toward a key takes the `glide` frames that end at `key.f` (the default is the whole gap since the previous key). Between moves the camera creeps toward its look point, so it never freezes.
   - `via` points make a curved Catmull-Rom path.
   - `cut:true` jumps instead of gliding. Prefer separate shots for cuts.
@@ -110,6 +111,8 @@ export function worldAt(f, W) { for (const k in W) W[k].update(f); }
 | `sky(ctx, {x, y, z, deckY=-14, puffs=34, color})` | cloud deck + puffs streaming toward −x (a subject at x seems to fly +x). `update(f, speed)` |
 | `airliner(ctx, {x, y, z, s, body, stripe, tail})` | cartoon jet, 30 m fuselage, nose +x, windows on +z, gentle bob. Frame the whole plane from ≥ 30 m |
 | `cabin(ctx, {x, z, kind, length=24, rows, style})` | window wall at z−1.4 with real holes and a scrolling outside view (sky / countryside / city), seats, bins or bus handles. `spots`: window seats (z−1.0, `legs:'sit'`), then aisle-side seats; `windows[i]` = {x, y, z, a, b}; `aisle.z`; `view` (material: `.color.set('#ffcf9e')` for golden hour) |
+| `street(ctx, {x, z, w=40, shops:[names], cars=2, night})` | town street seen from the near sidewalk: shop fronts with signs (`shops[i]` = {x, name}), awnings, trees, lamps, and cars looping both ways on the road BEHIND the characters (background life). `spots`: 4 standing places at z−0.5; camera room on +z |
+| `home(ctx, {x, z, kind:'living'\|'kitchen', w=12, wall, view})` | back wall z−5 with a window (drifting clouds, `view:'country'\|'city'`). living: sofa seats `spots[0..1]` (`legs:'sit'`), standing `spots[2]`, glowing TV, lamp, rug. kitchen: counter, fridge, stove with a rattling pot lid, `spots[0..1]` standing in front of the counter |
 | `room(ctx, {x, z, kind, w=14, text, boardW})` | back wall at z−5, floor to z+10, a board with auto-fit `text` (
  for lines). `spots[0]` = presenter beside the board; lab: 2 stations, classroom: 4 kid spots (`build:'kid'`) with desks behind, office: 2 desk spots with glowing monitors. `shots.board` = a ready wide key showing board + presenter |
 
