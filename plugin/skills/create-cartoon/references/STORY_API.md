@@ -93,6 +93,33 @@ A card is 1.35 × 2.25 m. An adult is about 1.65 m tall. Use `scale` for kids an
 **props** (drawn in the right hand; use `propL` for the left): `sword spear shovel hammer pickaxe book scroll mug torch lantern bag flag sign umbrella coin key letter rod bucket`. Text goes in `propOpts:{text}`. A held `sign` is drawn in front of the arms, shrinks its text to fit (about 12 characters per line at a readable size; `
 ` gives two lines) and never mirrors on a `flip:true` character.
 
+## Ready-made sets (`sets.js`, import as `SETS`)
+Sets already built at cartoon scale, with furniture behind the character spots and room for the camera. Use them instead of building common places from boxes, then dress them with `lib` props and signs.
+```js
+import * as SETS from './sets.js';
+export function buildWorld(ctx) {
+  return { sky: SETS.sky(ctx, { x: 400 }), jet: SETS.airliner(ctx, { x: 400 }),
+           cab: SETS.cabin(ctx, { kind: 'plane' }),                       // 'plane' | 'train' | 'bus'
+           lab: SETS.room(ctx, { kind: 'lab', x: -300, text: 'PRESSURE
+LAB' }) };   // 'lab' | 'classroom' | 'office'
+}
+export function worldAt(f, W) { for (const k in W) W[k].update(f); }
+```
+| builder | what you get |
+|---|---|
+| `sky(ctx, {x, y, z, deckY=-14, puffs=34, color})` | cloud deck + puffs streaming toward −x (a subject at x seems to fly +x). `update(f, speed)` |
+| `airliner(ctx, {x, y, z, s, body, stripe, tail})` | cartoon jet, 30 m fuselage, nose +x, windows on +z, gentle bob. Frame the whole plane from ≥ 30 m |
+| `cabin(ctx, {x, z, kind, length=24, rows, style})` | window wall at z−1.4 with real holes and a scrolling outside view (sky / countryside / city), seats, bins or bus handles. `spots`: window seats (z−1.0, `legs:'sit'`), then aisle-side seats; `windows[i]` = {x, y, z, a, b}; `aisle.z`; `view` (material: `.color.set('#ffcf9e')` for golden hour) |
+| `room(ctx, {x, z, kind, w=14, text, boardW})` | back wall at z−5, floor to z+10, a board with auto-fit `text` (
+ for lines). `spots[0]` = presenter beside the board; lab: 2 stations, classroom: 4 kid spots (`build:'kid'`) with desks behind, office: 2 desk spots with glowing monitors. `shots.board` = a ready wide key showing board + presenter |
+
+The `spots` are world positions: `actorsAt` → `{ x: s.x, z: s.z, legs: s.legs || 'stand' }`. Node-side checks (preflight) run without a world, so compute spots the story needs from the same numbers (or keep them in constants).
+
+**Camera helpers** (work with any set):
+- `SETS.face(x, z, {legs, build, y, scale})` → the face centre `[x, y, z]` exactly as the renderer and `qa_framing` see it.
+- `SETS.shot(target, size, {yaw, tilt, fov=44, lookOffset})` → `{pos, look, fov}` at a cartoon-correct distance: `'macro'` 0.8 m, `'cu'` 3.2 m (face ~45 % wide), `'mcu'` 3.9, `'medium'` 5.0, `'wide'` 8.0, `'establish'` 13, or a number. `yaw` swings around the target (+ = camera to the right), `lookOffset` shifts the look point (e.g. `[-0.3, 0, 0]` to bring a window beside the face into frame). Spread it into a key: `{ f, ...SETS.shot(SETS.face(s.x, s.z, {legs:'sit'}), 'cu', {yaw: 0.2}), glide: 18, ease: 'out' }`.
+- In a cabin, swing `yaw` positive (camera toward +x) for the window passenger so the aisle-side neighbour slides out of frame instead of being cut at the edge.
+
 ## Effects / animals: `fxAt(f)` items
 `{ type, x, y, z, size=1 /*m*/, t /*0..1 progress*/, id /*stable id for animals*/, flip, species, color, unlit }`
 - types: `dust smoke sparkle zzz exclaim question sweat hearts splash stars speed note drop coin leaf swirl boom animal` (`swirl` is a dark cartoon "dizzy" spiral, not a whirlpool: for draining water use small `splash` loops)
