@@ -77,3 +77,11 @@ Sources consulted (2026): [vidIQ: get more views on Shorts](https://vidiq.com/bl
 - **Check it:** `python tools/qa_motion.py out/<slug>.mp4` must PASS (it prints the weak seconds to fix).
 - **How the gate sees motion:** it shrinks the video to 180x320 and counts pixels that move *differently from the camera*. So a pan alone adds little; a dolly or crane with near and far objects (parallax) adds a lot. Thin things (1-px rain lines, tiny distant birds) vanish at that size. Big fixes for "avg moving area": `lib.rain` in storms, flowing water (`lib.water` with `flow` ≈ [0.015, 0.006]) over large areas, crowds or flocks, and closer cameras on moving things.
 
+
+## Smooth camera (what makes it feel like a top story channel)
+- Each composition is reached by ONE fast eased move: `glide` 12-24 frames, `ease:'out'` (ramps up over ~4 frames, then settles), landing on the word. Then the camera creeps and drifts; it never parks.
+- Big turns (> 90 degrees) need a longer glide (20-28 frames) and usually a `via` point so the camera arcs around the subject instead of spinning in place.
+- Glides into consecutive keys must fit in the gap between them; the engine clamps them, which makes the move faster, so space keys at least ~14 frames apart.
+- `kicks` only on real impacts (1-3 per video). `ease:'snap'` (instant start) only for a deliberate jolt.
+- Check before rendering: `node tools/qa_camera.mjs` (flags jolts > 6 deg/frame^2 and moves > 30 deg/frame per shot).
+- Use `at(word, n)` with the nth EXACT word; a dash-joined word ("flooded-looking") only matches by its parts when no exact word exists.

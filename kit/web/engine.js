@@ -322,11 +322,13 @@ function placeSun(P, shotId, camPos, camLook) {
 export async function init(story, opts = {}) {
   let scale = opts.scale;
   if (scale === undefined) { try { scale = parseFloat(new URLSearchParams(globalThis.location?.search || '').get('scale') || '1'); } catch { scale = 1; } }
-  let FAST = opts.fast; if (FAST === undefined) { try { FAST = new URLSearchParams(globalThis.location?.search || '').get('fast') === '1'; } catch { FAST = false; } }   // CPU renders: cheaper shadows + MSAA
+  let FAST = opts.fast; if (FAST === undefined) { try { FAST = new URLSearchParams(globalThis.location?.search || '').get('fast') === '1'; } catch { FAST = false; } }
+  let mb = opts.mblur; if (mb === undefined) { try { const v = new URLSearchParams(globalThis.location?.search || '').get('mblur'); mb = v === null ? undefined : v === '1'; } catch { mb = undefined; } }
+  MBLUR = mb === undefined ? !FAST : !!mb;   // CPU renders: cheaper shadows + MSAA
   const land = (opts.format || story.FORMAT) === 'landscape', bw = land ? 1920 : 1080, bh = land ? 1080 : 1920;
   W = Math.round(bw * scale / 2) * 2; H = Math.round(bh * scale / 2) * 2; PX = Math.min(W, H) / 1080;   // pixel sizes are per 1080 short side
   // re-init safe (Remotion Studio hot reload): drop the previous world, cards and GPU targets
-  if (renderer) { try { renderer.dispose(); rtColor.dispose(); rtND.dispose(); rtInk.dispose(); } catch {} }
+  if (renderer) { try { renderer.dispose(); rtColor.dispose(); rtND.dispose(); rtInk.dispose(); for (const r of [rtA, rtB, rtS, rtP, rtQ]) r?.dispose(); } catch {} rtA = rtB = rtS = rtP = rtQ = null; }
   for (const o of [...scene.children]) if (o !== sky && o !== sun && o !== sun.target && o !== hemi) scene.remove(o);
   cards.clear(); PENDING.length = 0; shotYaw.clear(); if (rtA) { rtA.dispose(); rtB.dispose(); rtA = rtB = null; }
   if (opts.assetBase) ASSET_BASE = opts.assetBase.endsWith('/') ? opts.assetBase : opts.assetBase + '/';
@@ -347,9 +349,9 @@ export async function init(story, opts = {}) {
 }
 export async function dispose() { try { renderer?.dispose(); rtColor?.dispose(); rtND?.dispose(); rtInk?.dispose(); } catch {} }
 
-function drawFrame(f, target = null) {
+function drawFrame(f, target = null, camF = f) {
   const S = STORY, shot = S.shotAt(f);
-  const C = S.camAt(f); const camPos = v3(C.pos), camLook = v3(C.look);
+  const C = S.camAt(camF); const camPos = v3(C.pos), camLook = v3(C.look);
   camera.fov = C.fov ?? 40; camera.position.copy(camPos); camera.up.set(0, 1, 0); camera.lookAt(camLook); camera.rotateZ((C.roll || 0) * Math.PI / 180); camera.updateProjectionMatrix();
   const P = presetOf(S.lightAt ? S.lightAt(f) : shot.light || 'day');
   const { cardTint } = setLight(P, 0, camPos, camLook); cardTint.lerp(new THREE.Color(1, 1, 1), 1 - (S.cardLight ?? 0.35)); placeSun(P, shot.id, camPos, camLook);
@@ -361,7 +363,7 @@ function drawFrame(f, target = null) {
   for (const c of cards.values()) { c.used = false; }
   for (const a of (S.actorsAt ? S.actorsAt(f) : [])) {
     const seed = a.seed ?? hashStr(a.id), life = M.idle(f, seed);
-    const opts = { arms: Array.isArray(a.arms) ? a.arms.map(p => p.map(v => Math.round(v))) : a.arms, legs: a.legs, phase: a.phase !== undefined ? M.q(a.phase, 0.05) : undefined, face: a.face, look: a.look, prop: a.prop, propL: a.propL, propOpts: a.propOpts, propOptsL: a.propOptsL, mirror: a.flip ? true : undefined,
+    const opts = { arms: Array.isArray(a.arms) ? a.arms.map(p => p.map(v => Math.round(v))) : a.arms, legs: a.legs, phase: a.phase !== undefined ? M.q(a.phase, 0.05) : undefined, face: a.face, look: a.look ?? (a.still || a.noDarts ? undefined : M.eyeDart(f, seed)), prop: a.prop, propL: a.propL, propOpts: a.propOpts, propOptsL: a.propOptsL, mirror: a.flip ? true : undefined,
       propAng: a.propAng !== undefined ? Math.round(a.propAng) : undefined, propAngL: a.propAngL, headTilt: Math.round(a.headTilt || 0), bob: M.q(a.bob || 0, .1), tears: a.tears,
       blink: a.blink ?? (a.noBlink ? false : M.blinkAt(f, seed)), f: (a.arms === 'wave' || a.arms === 'dig' || a.face === 'talk' || a.face === 'cry' || a.tears) ? f : 0 };
     let card = cards.get(a.id) || makeCard(a.id, DESIGN.CARD_W, DESIGN.CARD_H, 1200, 2000, (1000 - DESIGN.SOLE) * DESIGN.UNIT);
@@ -411,9 +413,61 @@ const blendMat = new THREE.ShaderMaterial({ vertexShader: VS,
       vec3 c = mix(smp(tA, ua, blurA), smp(tB, vUv, blurB), t); gl_FragColor = vec4(c, 1.);
       #include <colorspace_fragment>
     }` });
+// Camera motion blur (a light 90-degree shutter): on fast camera moves the frame is the average of several camera positions
+// inside the shutter window, so whip-ins and crane moves streak like real footage instead of strobing. Slow drift costs
+// nothing (one sample). Off in fast CPU mode unless ?mblur=1; ?mblur=0 turns it off.
+let MBLUR = true, rtS = null, rtP = null, rtQ = null;
+function camSpeedPx(f) {   // approx. screen motion (px at output height) of the camera between f-0.5 and f+0.5
+  const a = STORY.camAt(f - 0.5), b = STORY.camAt(f + 0.5), dir = c => { const d = v3(c.look).sub(v3(c.pos)); return { n: d.clone().normalize(), L: d.length() }; };
+  const A = dir(a), B = dir(b), ang = Math.acos(M.clamp(A.n.dot(B.n), -1, 1)) * 180 / Math.PI;
+  const par = (v3(b.pos).distanceTo(v3(a.pos)) / Math.max(0.5, A.L)) * 180 / Math.PI;
+  const fov = a.fov ?? 40, roll = Math.abs((b.roll || 0) - (a.roll || 0)) * 0.5, zoom = Math.abs((b.fov ?? 40) - fov) * 0.5;
+  return (ang + par + roll + zoom) * H / fov;
+}
+function ensureRT() {
+  const mk = () => new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType });
+  if (!rtA) { rtA = mk(); rtB = mk(); }
+  if (!rtS) { rtS = mk(); rtP = mk(); rtQ = mk(); }
+}
+function blit(src, other, t, target) {   // target = mix(src, other, t), no blur/zoom
+  const U = blendMat.uniforms; U.tA.value = src.texture; U.tB.value = (other || src).texture; U.t.value = t;
+  U.blurA.value = 0; U.blurB.value = 0; U.zoomA.value = 0; U.res.value.set(W, H);
+  quad.material = blendMat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam);
+}
+function drawBlurred(f, target) {
+  const shot = STORY.shotAt(f);
+  // 90-degree shutter (a quarter of the per-frame motion), streak capped at 2.5 % of the frame height: fast moves read as
+  // motion, but faces never smear into mush (cartoon look, not a film camera)
+  const speed = MBLUR && f > shot.a && f < shot.b - 1 ? camSpeedPx(f) : 0, cap = 0.025 * H;
+  const shutter = Math.min(0.25, speed > 0 ? cap / speed : 0), px = speed * shutter;
+  if (px < 3 * PX) { drawFrame(f, target); return; }
+  ensureRT();
+  const n = Math.min(10, Math.max(3, Math.ceil(px / (4 * PX)) + 1));
+  let acc = rtP, spare = rtQ;
+  for (let i = 0; i < n; i++) {
+    const cf = M.clamp(f + (i / (n - 1) - 0.5) * shutter, shot.a, shot.b - 1);
+    if (i === 0) { drawFrame(f, acc, cf); continue; }
+    drawFrame(f, rtS, cf); blit(acc, rtS, 1 / (i + 1), spare); [acc, spare] = [spare, acc];   // running mean
+  }
+  blit(acc, null, 0, target);
+}
+// Loop ending (vertical Shorts by default; story `export const LOOP = false` to turn off, or a number of frames): the last
+// ~8 frames dissolve into frame 0, so when the Short replays it flows straight back into the hook instead of a dead stop.
+function loopLen() {
+  const L = STORY.LOOP ?? ((STORY.FORMAT || 'vertical') !== 'landscape');
+  return L === true ? 8 : (typeof L === 'number' ? L : 0);
+}
 export function renderFrame(f) {
   const shot = STORY.shotAt(f), kind = shot.in || null, len = shot.inLen || TR[kind] || 0, k = f - shot.a;
-  if (!len || k >= len || shot.a <= 0) { drawFrame(f, null); return canvas; }
+  const LL = loopLen(), FR = STORY.FRAMES, inTr = len && k < len && shot.a > 0;
+  if (LL && FR && f >= FR - LL && !inTr) {
+    ensureRT(); drawBlurred(f, rtA); drawFrame(0, rtB);
+    const U = blendMat.uniforms; U.tA.value = rtA.texture; U.tB.value = rtB.texture; U.res.value.set(W, H);
+    U.t.value = M.smooth((f - (FR - LL) + 1) / (LL + 1)); U.blurA.value = 0; U.blurB.value = 0; U.zoomA.value = 0.03 * U.t.value;
+    quad.material = blendMat; renderer.setRenderTarget(null); renderer.render(quadScene, quadCam);
+    return canvas;
+  }
+  if (!len || k >= len || shot.a <= 0) { drawBlurred(f, null); return canvas; }
   if (!rtA) { rtA = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType }); rtB = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType }); }
   drawFrame(shot.a - 1, rtA); drawFrame(f, rtB);                       // last frame of the outgoing shot + the new frame
   const t = (k + 1) / (len + 1), U = blendMat.uniforms;

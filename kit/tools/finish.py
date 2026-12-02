@@ -50,7 +50,7 @@ def main():
             w0, h0 = Image.open(files[0]).size
             a.size = '1920x1080' if w0 > h0 else '1080x1920'
     # one linear gain + limiter; the gain is refined (max 3 passes) so the limited master lands on target
-    master = os.path.join(a.out, '_master.wav'); I0, P0 = loudness(a.mix); gain = a.lufs - I0
+    master = os.path.join(a.out, f'_master_{os.getpid()}.wav'); I0, P0 = loudness(a.mix); gain = a.lufs - I0
     for _ in range(3):
         af = f'volume={gain:.2f}dB,alimiter=limit=0.891:attack=5:release=60:level=disabled'
         r = run(['ffmpeg', '-y', '-v', 'error', '-i', a.mix, '-af', af, '-ar', '48000', '-c:a', 'pcm_f32le', master])
@@ -88,7 +88,7 @@ def main():
     else:
         # image2 sequence with the frame numbers we have (step>1 = every Nth frame, played at 30/N then resampled to 30).
         # setpts rebuilds exact timestamps: concat's rounded 0.033333 s durations made fps=30 repeat every 6th frame.
-        lst = os.path.join(a.out, '_frames.txt')
+        lst = os.path.join(a.out, f'_frames_{os.getpid()}.txt')   # per-process name: two finishes in one folder don't collide
         with open(lst, 'w', encoding='utf-8') as f:
             for p in files[::1]:
                 f.write(f"file '{os.path.abspath(p).replace(os.sep, '/')}'\nduration {a.step / 30:.6f}\n")
@@ -106,8 +106,10 @@ def main():
         if r.returncode:
             sys.exit(r.stderr[-2000:])
     if lst:
-        os.remove(lst)
-    os.remove(master)
+        try: os.remove(lst)
+        except OSError: pass
+    try: os.remove(master)
+    except OSError: pass
     # ---- QA
     qa = {'file': mp4}
     r = run(['ffmpeg', '-hide_banner', '-i', mp4, '-vf', 'freezedetect=n=-55dB:d=0.4,blackdetect=d=0.1:pic_th=0.98:pix_th=0.03', '-an', '-f', 'null', '-'])

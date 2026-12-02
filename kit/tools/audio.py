@@ -16,6 +16,7 @@ cues.json:
 music: "track" = a library track (python tools/sounds.py --music upbeat), "from" = seconds into the track to start,
        or "style": march|whimsy|mystery|epic|lofi (+ "bpm", "key", "minor") for the synth bed.
        "stop" ends the music (the twist); "drone": true carries a low drone after it. "fade_in"/"fade_out" seconds.
+"auto_moves": false skips the camera whooshes from tools/auto_sfx.mjs (work/auto_sfx.json, mixed in by default).
 "at": seconds | "f:<frame>" | "word:<word>" | "word:<word>#2" (2nd occurrence); optional "offset" seconds, "gain", "dur".
 Synth types: whoosh swish thunk thud pop boing ting sparkle sting crash rumble creak snap scrape splash ribbit
              snore footsteps coin bell gulp wind water crowd tick boom click
@@ -312,7 +313,16 @@ def main():
         tail = min(int(.25 * SR), N); mus[N - tail:] *= np.linspace(1, 0, tail)[:, None]
     # ---- sfx (mono): a CC0 library sound ("sound") or a synth ("type")
     fx = np.zeros(N + 4 * SR)
-    for c in cues.get('sfx', []):
+    sfx_list = list(cues.get('sfx', []))
+    auto_p = os.path.join(a.out, 'auto_sfx.json')
+    if cues.get('auto_moves', True) and os.path.exists(auto_p):     # camera whooshes from tools/auto_sfx.mjs
+        hits = [(resolve(c['at'], words, c.get('offset', 0.0)), c.get('type') in ('whoosh', 'swish') or 'whoosh' in str(c.get('sound', '')))
+                for c in sfx_list if 'ambience' not in str(c.get('sound', ''))]
+        # a hand-placed whoosh wins within 0.3 s; any other hand-placed hit wins within 0.2 s (keeps ~8 hits per 10 s, not a wash)
+        auto = [c for c in json.load(open(auto_p, encoding='utf-8')) if all(abs(c['at'] - t) > (0.3 if w else 0.2) for t, w in hits)]
+        print(f'  + {len(auto)} auto camera whooshes (work/auto_sfx.json; "auto_moves": false to skip)')
+        sfx_list += auto
+    for c in sfx_list:
         t = resolve(c['at'], words, c.get('offset', 0.0))
         if c.get('sound'):
             g = lib_sound(c['sound']); name = c['sound']
@@ -322,7 +332,7 @@ def main():
             g = sfx(c['type'], c.get('dur')); name = c['type']
         g = g / (np.max(np.abs(g)) + 1e-9) * c.get('gain', 1.0)
         s = int(max(0, t) * SR); fx[s:s + len(g)] += g[:len(fx) - s]
-        print(f'  sfx {name:34s} at {t:6.2f} s (f{round(t * FPS)})')
+        if not c.get('auto'): print(f'  sfx {name:34s} at {t:6.2f} s (f{round(t * FPS)})')
     fx = fx[:N]
     save(os.path.join(a.out, 'music.wav'), mus.astype(np.float32)); save(os.path.join(a.out, 'sfx.wav'), fx.astype(np.float32))
     print(f'wrote {a.out}/music.wav (stereo) and {a.out}/sfx.wav ({total:.2f} s)')

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // render.mjs — render frames of web/ to JPGs with headless Chromium (Playwright).
-//   node tools/render.mjs <outDir> <frames> [--scale 0.5] [--workers 4] [--step 1] [--resume] [--cpu] [--quality 95] [--max-seconds 500] [--half (every 2nd frame; finish.py --half blends the rest)] [--fast]
+//   node tools/render.mjs <outDir> <frames> [--scale 0.5] [--workers 4] [--step 1] [--resume] [--cpu] [--quality 95] [--max-seconds 500] [--half (every 2nd frame; finish.py --half blends the rest)] [--fast] [--no-mblur|--mblur]
 //   frames: "all" | "0-599" | "5,40,90" | "0-100,200"
 // GPU (ANGLE) is tried first; --cpu or a failed GPU check falls back to SwiftShader (slow but always works).
 import http from 'node:http';
@@ -26,7 +26,8 @@ const SANDBOX = fs.existsSync('/mnt/user-data');   // Claude chat sandbox: comma
 const MAX_SEC = parseFloat(flag('max-seconds', SANDBOX ? '270' : '0'));   // stop cleanly after N s (for sandboxes with command time limits); re-run with --resume
 let WORKERS = parseInt(flag('workers', String(Math.max(1, Math.min(4, Math.floor(os.cpus().length / 4))))));
 let CPU = !!flag('cpu', false);
-let FAST = !!flag('fast', false);   // cheaper shadows, no MSAA: on by itself whenever rendering falls back to the CPU
+let FAST = !!flag('fast', false);
+const MB = flag('no-mblur', false) ? 0 : flag('mblur', false) ? 1 : null;   // camera motion blur: on by default on GPU, off in fast CPU mode   // cheaper shadows, no MSAA: on by itself whenever rendering falls back to the CPU
 fs.mkdirSync(OUT, { recursive: true });
 
 // ---- playwright (local, or global npm root) ----
@@ -54,7 +55,7 @@ async function openPage(browser) {
   const page = await browser.newPage({ viewport: { width: 540, height: 960 } });
   page.on('pageerror', e => console.error('[page error]', e.message));
   page.on('console', m => { if (m.type() === 'error') console.error('[console]', m.text()); });
-  await page.goto(`http://127.0.0.1:${PORT}/index.html?scale=${SCALE}${FAST ? '&fast=1' : ''}`);
+  await page.goto(`http://127.0.0.1:${PORT}/index.html?scale=${SCALE}${FAST ? '&fast=1' : ''}${MB !== null ? '&mblur=' + MB : ''}`);
   await Promise.race([                                       // fail fast on a syntax/runtime error instead of waiting 3 minutes
     page.waitForFunction(() => window.ready || window.__err, null, { timeout: 180000 }),
     new Promise((_, rej) => page.once('pageerror', e => rej(new Error('story/engine error: ' + e.message + '  (check web/*.js: node --input-type=module --check < web/story.js)')))),

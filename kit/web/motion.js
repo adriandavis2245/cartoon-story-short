@@ -12,7 +12,11 @@ export const easeInOut = smoother;
 export const back = (t, s = 1.7) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2); // overshoot
 export const spring = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-6 * t) * Math.cos(11 * t)); // settle wobble
 export const pulse = (f, at, len = 6) => { const t = (f - at) / len; return t < 0 || t > 1 ? 0 : Math.sin(Math.PI * t); };
-export const EASE = { linear: t => t, smooth, smoother, in: easeIn, out: easeOut, inout: easeInOut, back, spring };
+// Camera moves must never jump from still to full speed in one frame (reads as a jolt). softStart/softEnd warp time so a
+// move ramps up over its first ~18 % (about 3 frames of a 16-frame glide) and keeps its punchy shape after that.
+const softStart = (e, r = 0.26) => t => { t = clamp(t); const w = t < r ? t * t / (2 * r) : t - r / 2; return e(w / (1 - r / 2)); };
+const softEnd = (e, r = 0.26) => t => 1 - softStart(u => 1 - e(1 - u), r)(1 - t);
+export const EASE = { linear: softEnd(softStart(t => t)), smooth, smoother, in: softEnd(easeIn), out: softStart(easeOut), inout: easeInOut, back: softStart(back), spring: softStart(spring), snap: easeOut };
 
 import { ARMS } from './cast.js';
 
@@ -56,14 +60,29 @@ function creepState(k, frames) {
   // the push-in travels a fraction of the look distance, but never more than of ~6 m: a key that looks at something far
   // away (the Moon, a mountain) must not fly the camera through the characters standing in front of it
   const c = k.creep ?? 0.0025, d = Math.hypot(k.look[0] - k.pos[0], k.look[1] - k.pos[1], k.look[2] - k.pos[2]) || 1;
-  const amt = Math.min(0.3, c * Math.max(0, frames)) * Math.min(1, 6 / d);
+  const raw = c * Math.max(0, frames), amt = 0.3 * (1 - Math.exp(-raw / 0.3)) * Math.min(1, 6 / d);   // eases out instead of stopping dead
   return { pos: lerp3(k.pos, k.look, amt), look: k.look, fov: (k.fov ?? 40) - (k.fovCreep ?? 0) * frames, roll: k.roll ?? 0 };
+}
+
+// The view direction turns along an arc (slerp) and the look distance eases between the keys. Sliding the look point in a
+// straight line instead lets it pass right next to the lens on turning moves, which whips the view 50-80 deg in a frame.
+function turnLook(from, to, pos, t) {
+  const a = [from.look[0] - from.pos[0], from.look[1] - from.pos[1], from.look[2] - from.pos[2]];
+  const b = [to.look[0] - to.pos[0], to.look[1] - to.pos[1], to.look[2] - to.pos[2]];
+  const La = Math.hypot(...a) || 1, Lb = Math.hypot(...b) || 1, na = a.map(x => x / La), nb = b.map(x => x / Lb);
+  const dot = clamp(na[0] * nb[0] + na[1] * nb[1] + na[2] * nb[2], -1, 1), om = Math.acos(dot);
+  let d;
+  if (om < 1e-4) d = na;
+  else if (om > Math.PI - 1e-3) return lerp3(from.look, to.look, t);   // exact reversal: no unique arc
+  else { const so = Math.sin(om), ka = Math.sin((1 - t) * om) / so, kb = Math.sin(t * om) / so; d = [0, 1, 2].map(i => na[i] * ka + nb[i] * kb); }
+  const L = Math.exp(lerp(Math.log(La), Math.log(Lb), t));
+  return [pos[0] + d[0] * L, pos[1] + d[1] * L, pos[2] + d[2] * L];
 }
 
 /**
  * Camera from keys. keys: [{f, pos, look, fov=40, roll=0 (deg), glide (frames, default = whole gap),
  *   ease='smoother', via:[[x,y,z]...], creep=0.0025, cut:false}]
- * opt.kicks: [{f, amp=0.06, roll=1.5}] impact flip-shakes decaying over 7 frames.
+ * opt.kicks: [{f, amp=0.06, roll=1.5}] impact shakes: a damped ~9 Hz wobble over 12 frames.
  * opt.drift (default true): a living camera — slow 1-2 deg roll drift + tiny handheld float, so holds never look locked off
  *   (top story Shorts: roll changing on ~38% of frames, small handheld jitter). drift: false for a locked tripod; a number scales it.
  */
@@ -74,13 +93,13 @@ export function camFromKeys(keys, f, opt = {}) {
   let st;
   if (f < base.f) st = creepState(base, 0);
   else if (next && !next.cut) {
-    const glide = next.glide ?? (next.f - base.f), gs = next.f - glide;
+    const glide = Math.min(next.glide ?? (next.f - base.f), next.f - base.f), gs = next.f - glide;   // a glide can't start before the camera has arrived at the previous key (that would snap)
     if (f >= gs) {
       const from = creepState(base, gs - base.f), e = EASE[next.ease || 'smoother'];
       const t = e(prog(f, gs, next.f));
+      const pos = next.via ? path([from.pos, ...next.via, next.pos], t) : lerp3(from.pos, next.pos, t);
       st = {
-        pos: next.via ? path([from.pos, ...next.via, next.pos], t) : lerp3(from.pos, next.pos, t),
-        look: lerp3(from.look, next.look, t),
+        pos, look: turnLook(from, next, pos, t),
         fov: lerp(from.fov, next.fov ?? 40, t),
         roll: lerp(from.roll, next.roll ?? 0, t),
       };
@@ -97,8 +116,8 @@ export function camFromKeys(keys, f, opt = {}) {
   }
   for (const k of opt.kicks || []) {
     const n = f - k.f;
-    if (n >= 0 && n < 7) {
-      const s = (n % 2 ? -1 : 1) * (1 - n / 7), a = k.amp ?? 0.06;
+    if (n >= 0 && n < 12) {   // damped ~9 Hz shake: a hit you feel, not a per-frame strobe
+      const s = Math.sin(n * 1.9 + 0.9) * Math.exp(-n * 0.32), a = (k.amp ?? 0.06) * 1.15;
       st.pos = [st.pos[0] + a * 0.5 * s, st.pos[1] + a * s, st.pos[2]];
       st.roll += (k.roll ?? 1.5) * s;
     }
@@ -109,6 +128,21 @@ export function camFromKeys(keys, f, opt = {}) {
 // Idle life for every card: breathing + sway. seed keeps characters out of sync.
 export function idle(f, seed = 0) {
   return { breathe: 0.012 * Math.sin(f * 0.21 + seed * 7.1), sway: 1.1 * Math.sin(f * 0.067 + seed * 3.3) };
+}
+
+// Eye darts: when a story gives no 'look', the eyes glance around on their own (hold 0.6-2 s, then a quick saccade),
+// mostly back to centre, so faces never stare. Deterministic per seed.
+const dartCache = new Map();
+const DARTS = [[0, 0], [0, 0], [0.45, 0], [-0.45, 0], [0.35, 0.3], [-0.35, 0.3], [0.3, -0.25], [0, 0]];
+export function eyeDart(f, seed = 0) {
+  let list = dartCache.get(seed);
+  if (!list) {
+    list = []; let t = hash(seed * 3.1) * 25, k = 0;
+    while (t < 20000) { list.push([t, DARTS[Math.floor(hash(seed * 5.7 + ++k) * DARTS.length)]]); t += 18 + hash(seed * 9.3 + k) * 42; }
+    dartCache.set(seed, list);
+  }
+  let cur = [0, 0]; for (const [t, d] of list) { if (t > f) break; cur = d; }
+  return cur;
 }
 
 // Blinks every 0.5-2.3 s, 4 frames long, deterministic.

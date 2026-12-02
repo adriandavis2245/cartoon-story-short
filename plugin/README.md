@@ -1,2 +1,36 @@
-Upload this plugin's zip in Claude (Customize > Plugins > Upload plugin), then type /create-cartoon.
-Rebuild the zip with: python make_plugin_zip.py   (copies the repo's SKILL.md in first)
+# Create Cartoon — Claude plugin
+
+Turns **your voiceover + script** into a finished animated cartoon video: 2D bean-head characters in a colourful
+3D toon world, gliding cameras, music, sound effects, captions. Vertical Shorts (20-60 s) or long-form 16:9 (3-10 min).
+Every tool and asset is free. Type **/create-cartoon** (or ask "make a cartoon short").
+
+## Which file do I upload?
+| Where you use Claude | Upload | Speed for a 60 s Short |
+|---|---|---|
+| Claude Code (desktop app Code tab or CLI) | `create-cartoon-plugin.zip` as a plugin, or run `python install.py` from the GitHub repo | ~5-10 min, exact word timing (Whisper), GPU |
+| Claude desktop app chat + the free **Desktop Commander** extension ("PC mode") | `create-cartoon-skill.zip` as a skill | ~5-10 min, exact word timing (Whisper), GPU |
+| Claude chat (web or app, any plan incl. Free) with code execution on | `create-cartoon-skill.zip` as a skill | ~30-75 min (CPU), word timing to the phrase |
+
+The skill downloads its kit (engine, 762 CC0 3D models, music and sound library) from
+https://github.com/adriandavis2245/cartoon-story-short on first use into `~/.cartoon-story-short`.
+
+## How a build goes
+1. Claude asks how long the video should be.
+2. You upload your voiceover (mp3/wav) and paste the exact script. No voiceover yet? It suggests 10 ideas and writes the script.
+   In PC mode give the file's location on your computer (or just say "it's in Downloads").
+3. It builds everything by itself: word timing, shot plan, 3D world and characters, stills check, sound mix,
+   render, quality checks (camera smoothness + motion gate), and delivers a clean MP4 and a captioned one.
+
+## Tips
+- The script must match the recording word for word; the picture is timed to the words.
+- Free chat sandbox: commands are cut at 5 minutes, so Claude renders in chunks and keeps going by itself.
+  If the chat runs out, say "continue" — it resumes from the frames already on disk.
+- Need tools on your own PC (ffmpeg, Node, Python, Playwright)? Claude asks once, then installs them (free).
+
+## What's inside this zip
+- `skills/create-cartoon/SKILL.md` — the instructions Claude follows
+- `skills/create-cartoon/references/` — the story API and the craft rulebook (also in the kit)
+- `.claude-plugin/plugin.json` — plugin manifest
+
+MIT licence. Credits: three.js (MIT), KayKit models (CC0), HoliznaCC0 music (CC0), Kenney and other CC0 SFX,
+Whisper.cpp (MIT), Lilita One font (OFL); motion gate and style rules adapted from the Ricks Clips Style Kit by @caesarscales (MIT).

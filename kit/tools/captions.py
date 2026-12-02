@@ -1,7 +1,7 @@
 """captions.py — punchy 1-2 word captions as an .ass subtitle file, burned in by finish.py (no Remotion needed,
 works in the Claude chat sandbox too).
 
-  python tools/captions.py [work/words.json] [work/captions.ass] [--fix "boughs=bows,trapped door=trapdoor"] [--words 1|2]
+  python tools/captions.py [work/words.json] [work/captions.ass] [--fix "boughs=bows,trapped door=trapdoor"] [--words 1|2] [--hl "word,word"]
 
 Look: Lilita One (OFL, ships in tools/fonts), white with a thick black outline + soft shadow, centred at ~65% height
 (y=1250 of 1920 for Shorts; lower third for 16:9), every caption pops from 88% to 100% in 70 ms. Short pairs ("a million",
@@ -11,7 +11,7 @@ Adapted from the Ricks Clips Style Kit by @caesarscales (MIT).
 """
 import json, os, re, sys
 
-VALUED = ('--fix', '--words')      # options that take a value: their value is not a file argument
+VALUED = ('--fix', '--words', '--hl')      # options that take a value: their value is not a file argument
 args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith('--') and sys.argv[i - 1] not in VALUED]
 src = args[0] if args else 'work/words.json'
 dst = args[1] if len(args) > 1 else 'work/captions.ass'
@@ -69,12 +69,24 @@ Style: W,Lilita One,{SIZE},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+# Highlight colour (yellow) for the words that carry the punch: numbers, money, percentages, number words, any word you
+# wrap in *asterisks* in script.txt (*never*), and words listed with --hl "word,word". Kept rare on purpose so it pops.
+NUMW = {'one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','twenty','thirty','forty','fifty',
+        'hundred','hundreds','thousand','thousands','million','millions','billion','billions','trillion','half','twice','double','triple','zero'}
+HL = {w.strip().lower() for w in opt('--hl', '').split(',') if w.strip()}
+def hl(w):
+    star = '*' in w
+    t = re.sub(r'[",*]', '', w).upper()
+    core = re.sub(r"[^a-z0-9$%']", '', w.lower())
+    if star or re.search(r'[0-9$%€£]', w) or core in NUMW or core in HL:
+        return r'{\c&H40D8FF&}' + t + r'{\c&HFFFFFF&}'
+    return t
 lines = []
 for k, g in enumerate(groups):
     s, e = g[0]['s'], g[-1]['e']
     nxt = groups[k + 1][0]['s'] if k + 1 < len(groups) else None
     end = nxt if nxt is not None and nxt - e < 0.4 else e + 0.1
-    text = ' '.join(re.sub(r'[",]', '', x['w']).upper() for x in g).strip()
+    text = ' '.join(hl(x['w']) for x in g).strip()
     lines.append(f"Dialogue: 0,{ts(s)},{ts(end)},W,,0,0,0,,{{\\pos({POS[0]},{POS[1]})\\fscx88\\fscy88\\t(0,70,\\fscx100\\fscy100)}}{text}")
 os.makedirs(os.path.dirname(dst) or '.', exist_ok=True)
 open(dst, 'w', encoding='utf-8').write(head + '\n'.join(lines) + '\n')

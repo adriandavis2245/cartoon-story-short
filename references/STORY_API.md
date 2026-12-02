@@ -11,6 +11,7 @@
 | `FRAMES` | yes | total frames: import `FRAMES` from `./timing_lib.js` (= voice length × 30) |
 | `SHOTS` | yes | `[{id, a, b, light, in, whipDir, inLen, flashIn}]`, with `a` inclusive and `b` exclusive; they must cover 0..FRAMES. `in: 'dissolve'` (8-frame moving dissolve, the outgoing shot keeps moving and zooms) or `in: 'whip'` (6-frame speed-whip with directional blur; `whipDir` 1/-1, `inLen` frames) blends from the previous shot. `in: 'flash'` / `flashIn` = white flash (use at most once) |
 | `shotAt(f)` | yes | the shot object containing f |
+| `LOOP` | no | Shorts (vertical) loop by default: the last 8 frames dissolve into frame 0 so a replay flows into the hook. `false` turns it off, a number sets the frames. Long-form (landscape) never loops. |
 | `camAt(f)` | yes | `{pos:[x,y,z], look:[x,y,z], fov, roll}` (usually `M.camFromKeys(keys, f, {kicks})`) |
 | `buildWorld(ctx)` | yes | builds the 3D set once; returns a handle object `W` for animation |
 | `worldAt(f, W)` | no | moves set pieces (doors, collapses, water level, visibility) |
@@ -35,7 +36,9 @@ If the script changes, re-run `timing.py`. Every shot moves with the words autom
   - The move toward a key takes the `glide` frames that end at `key.f` (the default is the whole gap since the previous key). Between moves the camera creeps toward its look point, so it never freezes.
   - `via` points make a curved Catmull-Rom path.
   - `cut:true` jumps instead of gliding. Prefer separate shots for cuts.
-  - `kicks: [{f, amp=0.06, roll=1.5}]` gives a 7-frame flip-shake on impacts.
+  - `kicks: [{f, amp=0.06, roll=1.5}]` gives a damped ~9 Hz shake over 12 frames on impacts.
+  - Eases never start at full speed: `out`, `back`, `spring` ramp up over the first ~18 % of the glide (no one-frame jolt), `in` and `linear` also ease into the stop. `snap` is the old instant-start ease-out, for a deliberate jolt only.
+  - **Motion blur** is automatic: on fast camera moves the engine averages several camera positions inside a light 90° shutter (streak capped at 2.5 % of frame height), so whips and cranes read as smooth motion and faces stay sharp. Off in fast CPU mode; `render.mjs --no-mblur` / `--mblur` force it.
   - **Living camera** (on by default): a slow 1-2° roll drift, a small lateral sway and handheld float, so holds never look locked off. `{drift:false}` for a tripod, `{drift:0.5}` for half.
 - **`M.poseAt(keys, f, len=7)`** — acting without snapping. `keys = [{f: at('word'), arms:'point', face:'grin', look, legs, ...}]`; spread the result into the actor: `{ id, who, x, z, ...M.poseAt(keys, f) }`. Arms tween with a tiny anticipation then overshoot, landing on `key.f`; face and other fields switch on the word with a blink; a small squash pops on each change.
 - `M.walk(f, f0, f1, speed=1.3)` returns `{dist, phase}`. Move the card by `dist` and pass `legs:'walk', phase`.
@@ -64,6 +67,8 @@ A card is 1.35 × 2.25 m. An adult is about 1.65 m tall. Use `scale` for kids an
 **legs**: `stand walk run sit kneel jump wide tiptoe`
 
 **face**: `neutral happy laugh grin sad cry angry shout surprised shock scared worried smug determined stubborn squint sleepy snore dizzy love confused talk`
+
+- Eyes glance around by themselves (a saccade every 0.6-2 s) whenever an actor has no `look`; set `look:[x,y]` to aim them, or `noDarts:true` to keep them centred.
 
 **props** (drawn in the right hand; use `propL` for the left): `sword spear shovel hammer pickaxe book scroll mug torch lantern bag flag sign umbrella coin key letter rod bucket`. Text goes in `propOpts:{text}`. A held `sign` is drawn in front of the arms, shrinks its text to fit (about 12 characters per line at a readable size; `
 ` gives two lines) and never mirrors on a `flip:true` character.
