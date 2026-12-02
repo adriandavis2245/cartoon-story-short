@@ -1,7 +1,7 @@
 # Create Cartoon — Claude plugin
 
 Turns **your voiceover + script** into a finished animated cartoon video: 2D bean-head characters in a colourful
-3D toon world, gliding cameras, music, sound effects, captions. Vertical Shorts (20-60 s) or long-form 16:9 (3-10 min).
+3D toon world, gliding cameras, music, sound effects. Vertical Shorts (20-60 s) or long-form 16:9 (3-10 min).
 Every tool and asset is free. Type **/create-cartoon** (or ask "make a cartoon short").
 
 ## Which file do I upload?
@@ -19,7 +19,7 @@ https://github.com/adriandavis2245/cartoon-story-short on first use into `~/.car
 2. You upload your voiceover (mp3/wav) and paste the exact script. No voiceover yet? It suggests 10 ideas and writes the script.
    In PC mode give the file's location on your computer (or just say "it's in Downloads").
 3. It builds everything by itself: word timing, shot plan, 3D world and characters, stills check, sound mix,
-   render, quality checks (camera smoothness + motion gate), and delivers a clean MP4 and a captioned one.
+   render, quality checks (camera smoothness + motion gate), and delivers one clean MP4 (no captions).
 
 ## Tips
 - The script must match the recording word for word; the picture is timed to the words.

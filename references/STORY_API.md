@@ -24,7 +24,7 @@
 Units are metres. +Y is up. Characters stand on y=0 unless you give them `y`. Cameras usually look toward −Z.
 
 ## Timing helpers (`timing_lib.js`), so you never hard-code frames
-- `at('word', nth=1, edge='s', lead=2)` gives the frame where the word starts, 2 frames early (reactions land 0-3 f before the word). Use `edge='e'` for the word's end. Dash-joined words match by each part too: `at('flood')` finds "flood—and", `at('looking')` finds "flooded-looking".
+- `at('word', nth=1, edge='s', lead=2)` gives the frame where the word starts, 2 frames early (reactions land 0-3 f before the word). Use `edge='e'` for the word's end. Exact words win; only when no exact word exists does a dash-joined word match by its parts (`at('looking')` finds "flooded-looking", but `at('flooded')` finds the plain word "flooded").
 - `ph(i)` gives phrase i `{text, fs, fe}` in frames. Phrases split at `. , ! ? ; : —`.
 - `stresses(a, b)` gives frames of long (stressed) words in a range, for head nods.
 - `WORDS`, `PHRASES`, `FRAMES`.
@@ -37,7 +37,7 @@ If the script changes, re-run `timing.py`. Every shot moves with the words autom
   - `via` points make a curved Catmull-Rom path.
   - `cut:true` jumps instead of gliding. Prefer separate shots for cuts.
   - `kicks: [{f, amp=0.06, roll=1.5}]` gives a damped ~9 Hz shake over 12 frames on impacts.
-  - Eases never start at full speed: `out`, `back`, `spring` ramp up over the first ~18 % of the glide (no one-frame jolt), `in` and `linear` also ease into the stop. `snap` is the old instant-start ease-out, for a deliberate jolt only.
+  - Eases never start at full speed: `out`, `back`, `spring` ramp up over the first ~26 % of the glide (no one-frame jolt), `in` and `linear` also ease into the stop. `snap` is the old instant-start ease-out, for a deliberate jolt only.
   - **Motion blur** is automatic: on fast camera moves the engine averages several camera positions inside a light 90° shutter (streak capped at 2.5 % of frame height), so whips and cranes read as smooth motion and faces stay sharp. Off in fast CPU mode; `render.mjs --no-mblur` / `--mblur` force it.
   - **Living camera** (on by default): a slow 1-2° roll drift, a small lateral sway and handheld float, so holds never look locked off. `{drift:false}` for a tripod, `{drift:0.5}` for half.
 - **`M.poseAt(keys, f, len=7)`** — acting without snapping. `keys = [{f: at('word'), arms:'point', face:'grin', look, legs, ...}]`; spread the result into the actor: `{ id, who, x, z, ...M.poseAt(keys, f) }`. Arms tween with a tiny anticipation then overshoot, landing on `key.f`; face and other fields switch on the word with a blink; a small squash pops on each change.

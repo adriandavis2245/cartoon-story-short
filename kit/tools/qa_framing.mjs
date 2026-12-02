@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 // qa_framing.mjs — framing check straight from web/story.js (camera + actors, no render needed). Run from the project folder.
-//   node tools/qa_framing.mjs [--every 3]
+//   node tools/qa_framing.mjs [--every 3] [--captions]
 // Per shot it flags what the stills sheet would show too late:
 //   EMPTY    no character's face on screen for > 2 s (a macro of a named object is fine inside a move, but not for long)
 //   CROPPED  a face cut by the frame edge for > 1/4 of the shot (hat-only / half-face frames)
 //   HUGE     a face wider than 60 % of the frame (over-zoom; reserve big close-ups for short reactions)
 //   TINY     every face under 3 % of the frame width for > 3 s (characters lost in a wide)
 //   INSIDE   the camera within 0.4 m of a character (lens inside the card)
-//   CAPTION  the biggest face sits behind the caption band (y ~1170-1330 of 1920) for > 40 % of the shot (Shorts only)
+//   CAPTION  the biggest face sits behind the caption band (y ~1170-1330 of 1920) for > 40 % of the shot (Shorts with --captions only; videos have no captions by default)
 // Faces are where the cast library draws them (cast.js headCenter), so this matches the render.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 process.removeAllListeners('warning');
-const args = process.argv.slice(2), ei = args.indexOf('--every'), EVERY = ei >= 0 ? parseInt(args[ei + 1]) : 3;
+const args = process.argv.slice(2), ei = args.indexOf('--every'), EVERY = ei >= 0 ? parseInt(args[ei + 1]) : 3, CAPS = args.includes('--captions');
 const S = await import(pathToFileURL(path.resolve('web/story.js')).href);
 const C = await import(pathToFileURL(path.resolve('web/cast.js')).href);
 const D = C.DESIGN, land = S.FORMAT === 'landscape', ASPECT = land ? 16 / 9 : 9 / 16, FPS = 30;
@@ -52,7 +52,7 @@ for (const sh of S.SHOTS) {
       if (cut && Math.abs(x) < 1 && Math.abs(y) < 1) { crop++; marks.crop.push(f); }
     }
     if (big > 0.6) { huge++; marks.huge.push(f); }
-    if (!land && bigBox && big > 0.06) {             // caption band: centre y=1250 of 1920, ~160 px tall, ~70 % of the width
+    if (CAPS && !land && bigBox && big > 0.06) {             // caption band: centre y=1250 of 1920, ~160 px tall, ~70 % of the width
       const [x, y, rx, ry] = bigBox, top = 1 - 2 * 1170 / 1920, bot = 1 - 2 * 1330 / 1920;
       if (y - ry * 0.8 < top && y + ry * 0.8 > bot && Math.abs(x) - rx < 0.7) { capHit++; if (capAt < 0) capAt = f; }
     }
