@@ -54,6 +54,26 @@ If the script changes, re-run `timing.py`. Every shot moves with the words autom
 ```
 A card is 1.35 × 2.25 m. An adult is about 1.65 m tall. Use `scale` for kids and giants, and `build:'kid'` for child proportions.
 
+**Cartoon scale: heads are big.** Build every set around these numbers, not real-world sizes:
+
+| build | head width | face centre standing | face centre sitting (`legs:'sit'`) |
+|---|---|---|---|
+| normal | 0.52 m | 1.32 m | 1.02 m |
+| stout | 0.53 m | 1.28 m | 1.01 m |
+| thin | 0.49 m | 1.38 m | 1.06 m |
+| kid | 0.48 m | 0.88 m | 0.71 m |
+
+- Objects the story is about (windows, doors, signs, screens, tools) should be at least head-sized: a plane window ~0.6 × 0.85 m, a door ~1.1 × 2.1 m. Real-size props look like toys next to these heads.
+- Put props characters interact with at **their** face height: a window beside a seated passenger is centred at ~1.0 m, not at a real 1.25 m.
+- Camera distance for a face: ~2.5-3.2 m for a close-up (face ~35-45 % of the frame width at fov 40-46), ~4-5 m for a medium, ≥ 6 m for a group. Closer than ~2 m is a HUGE face. Interiors therefore need ~4-5 m of free floor in front of the action for the camera: make floors and ceilings deep enough.
+- Macros of small objects (a hole, a button, a coin) are fine at 0.4-1 m, but keep every character's head more than ~0.7 m from the lens there (INSIDE), and route glides with a `via` point so they don't pass through a character.
+
+**Staging cards with furniture.** Characters are flat cards that always face the camera, so 3D pieces near them can cover them:
+- Keep seat backs, desks and counters **behind** the card (their front face at or behind the card's z). A seat cushion or desk edge in front of the card hides the body and any held prop.
+- Small characters (`build:'kid'`) holding a `sign` hide its top half behind their own head. For a number or label that must read, use a world `lib.sign` (pops in with `scale` in `worldAt`) or give the sign to an adult.
+- If a character only needs to stand next to seated people, let them stand in the aisle without a seat.
+- Arrows and other "force" props that point straight away from the camera read as dots: tilt them 30-60° across the frame.
+
 **Outfit** (`who`): `{ skin, hair:{style, color}, top:{style, color, inner}, shoes, hat:{type, color, band, crest}, beard:{type, color}, extras:[...], build, capeColor, apronColor, tieColor, scarfColor, beltColor, sleeves:false }`
 - hair.style: `short long bald bun spiky curly pony sides`
 - top.style: `shirt tunic coat robe dress armor vest`
@@ -123,6 +143,7 @@ lib.model('halloween/tree_pine_orange_large', { x: -6, z: -9, height: 7, tint: '
 DOF is for close-ups and mediums only: `cInf` 8-14 px, with focus on the subject's eyes (the distance from the camera to the card). Wides stay sharp (`cInf:0`). A rack focus is a `focus` value eased over ~14 frames.
 
 ## Framing math (vertical 9:16; landscape below)
+Faces are ~0.5 m wide (see Cartoon scale above), so a vertical close-up needs ~2.5-3 m between lens and face.
 Horizontal half-width at distance d: `d · tan(hfov/2)`, where `hfov = 2·atan(tan(vfov/2)·0.5625)`. At fov 40: 4 m → ±0.73 m, 6 m → ±1.1 m. Stage people in depth, not side by side. Keep props more than 2 m from the lens. For balcony or rail shots, put the lens about 2.5 m high so the rails cross legs, not faces.
 
 Landscape 16:9: horizontal half-width at distance d = `d · tan(hfov/2)`, `hfov = 2·atan(tan(vfov/2)·1.778)`. At fov 38: 4 m → ±2.4 m, so two-shots and groups fit side by side, and close-ups need the subject off-centre (rule of thirds) with the background telling the place. `kit/example/story_auto.js` has six landscape-tested setups.

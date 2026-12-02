@@ -61,6 +61,9 @@ Sources consulted (2026): [vidIQ: get more views on Shorts](https://vidiq.com/bl
 - Distant mountains fully swallowed by fog turn into flat pale triangles. Keep them at 150-260 m, or raise the preset's `fogFar`.
 - Mirrored text. Use `lib.sign`, which always reads correctly.
 - Rails or posts crossing faces.
+- Sets built at real-world size: a 0.4 m window next to a 0.52 m cartoon head, or a cabin too shallow for the camera to back off. Build at cartoon scale (STORY_API.md, Cartoon scale).
+- A seat, desk or counter in front of a character card hiding the body or a held sign; a kid's head covering the sign they hold.
+- Force arrows pointing straight away from the lens (they read as dots).
 - Pose readability: a pose has to read in silhouette (`up` hands can hide behind a wide hat brim, so use `shrug` or `cheer`).
 - Night shots too dark: raise `hemiI`, or use `lightAt` with `{a:'night', b:'day', t:.2}`.
 
