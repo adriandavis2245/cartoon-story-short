@@ -1,6 +1,6 @@
 {
   "name": "create-cartoon",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Make animated cartoon videos (2D characters in a 3D toon world) from your voiceover and script: vertical Shorts or long-form 16:9. Smooth eased camera moves with motion blur, word-timed acting, music, SFX, captions, quality checks. Free tools only; works in Claude Code, Claude chat (incl. Free) and the desktop app. Type /create-cartoon.",
   "author": {
     "name": "adriandavis2245"

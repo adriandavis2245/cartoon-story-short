@@ -83,5 +83,5 @@ Sources consulted (2026): [vidIQ: get more views on Shorts](https://vidiq.com/bl
 - Big turns (> 90 degrees) need a longer glide (20-28 frames) and usually a `via` point so the camera arcs around the subject instead of spinning in place.
 - Glides into consecutive keys must fit in the gap between them; the engine clamps them, which makes the move faster, so space keys at least ~14 frames apart.
 - `kicks` only on real impacts (1-3 per video). `ease:'snap'` (instant start) only for a deliberate jolt.
-- Check before rendering: `node tools/qa_camera.mjs` (flags jolts > 6 deg/frame^2 and moves > 30 deg/frame per shot).
+- Check before rendering: `node tools/preflight.mjs` (syntax + `qa_camera.mjs`: jolts > 6 deg/frame^2, moves > 30 deg/frame + `qa_framing.mjs`: empty sets, cropped / huge / tiny faces, lens inside a character).
 - Use `at(word, n)` with the nth EXACT word; a dash-joined word ("flooded-looking") only matches by its parts when no exact word exists.
