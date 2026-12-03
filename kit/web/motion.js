@@ -16,7 +16,15 @@ export const pulse = (f, at, len = 6) => { const t = (f - at) / len; return t < 
 // move ramps up over its first ~18 % (about 3 frames of a 16-frame glide) and keeps its punchy shape after that.
 const softStart = (e, r = 0.26) => t => { t = clamp(t); const w = t < r ? t * t / (2 * r) : t - r / 2; return e(w / (1 - r / 2)); };
 const softEnd = (e, r = 0.26) => t => 1 - softStart(u => 1 - e(1 - u), r)(1 - t);
-export const EASE = { linear: softEnd(softStart(t => t)), smooth, smoother, in: softEnd(easeIn), out: softStart(easeOut), inout: easeInOut, back: softStart(back), spring: softStart(spring), snap: easeOut };
+// 'flow' (the default camera ease): measured from top story Shorts, a move ramps up over its first ~20 %, cruises at an
+// even speed and settles over its last ~35 %; velocity and acceleration are continuous, so nothing jolts or snaps.
+export function flow(t, a = 0.2, d = 0.35) {
+  t = clamp(t); const v = 1 / (1 - a / 2 - d / 2), S = u => u * u * u - u * u * u * u / 2;
+  if (t < a) return v * a * S(t / a);
+  if (t > 1 - d) return 1 - v * d * S((1 - t) / d);
+  return v * (a / 2 + (t - a));
+}
+export const EASE = { flow, linear: softEnd(softStart(t => t)), smooth, smoother, in: softEnd(easeIn), out: softStart(easeOut), inout: easeInOut, back: softStart(back), spring: softStart(spring), snap: easeOut };
 
 import { ARMS } from './cast.js';
 
@@ -59,10 +67,15 @@ function creepState(k, frames) {
   // every hold slowly pushes in toward the look point (nothing static for 4+ frames)
   // the push-in travels a fraction of the look distance, but never more than of ~6 m: a key that looks at something far
   // away (the Moon, a mountain) must not fly the camera through the characters standing in front of it
-  const c = k.creep ?? 0.0025, d = Math.hypot(k.look[0] - k.pos[0], k.look[1] - k.pos[1], k.look[2] - k.pos[2]) || 1;
+  const c = k.creep ?? 0.0035, d = Math.hypot(k.look[0] - k.pos[0], k.look[1] - k.pos[1], k.look[2] - k.pos[2]) || 1;
   // creep < 0 slowly PULLS BACK instead (a drifting reveal; leave room behind the camera)
-  const raw = Math.abs(c) * Math.max(0, frames), amt = Math.sign(c) * 0.3 * (1 - Math.exp(-raw / 0.3)) * Math.min(1, 6 / d);   // eases out instead of stopping dead
-  return { pos: lerp3(k.pos, k.look, amt), look: k.look, fov: (k.fov ?? 40) - (k.fovCreep ?? 0) * frames, roll: k.roll ?? 0 };
+  const n = Math.max(0, frames), raw = Math.abs(c) * n, amt = Math.sign(c) * 0.3 * (1 - Math.exp(-raw / 0.3)) * Math.min(1, 6 / d);   // eases out instead of stopping dead
+  const p = lerp3(k.pos, k.look, amt);
+  // and it slowly ORBITS the look point (k.orbit rad/frame, sign = direction; default alternates per key): the parallax of a
+  // camera that never parks, like the reference Shorts where the frame keeps travelling between the big moves
+  const o = k.orbit ?? (((Math.round(k.f || 0) >> 3) & 1 ? 1 : -1) * 0.003), ang = Math.sign(o) * Math.min(0.3, Math.abs(o) * n * (1 - Math.min(0.5, n / 400)));
+  if (ang) { const dx = p[0] - k.look[0], dz = p[2] - k.look[2], cs = Math.cos(ang), sn = Math.sin(ang); p[0] = k.look[0] + dx * cs - dz * sn; p[2] = k.look[2] + dx * sn + dz * cs; }
+  return { pos: p, look: k.look, fov: (k.fov ?? 40) - (k.fovCreep ?? 0) * frames, roll: k.roll ?? 0 };
 }
 
 // The view direction turns along an arc (slerp) and the look distance eases between the keys. Sliding the look point in a
@@ -87,21 +100,46 @@ function turnLook(from, to, pos, t) {
  * opt.drift (default true): a living camera — slow 1-2 deg roll drift + tiny handheld float, so holds never look locked off
  *   (top story Shorts: roll changing on ~38% of frames, small handheld jitter). drift: false for a locked tripod; a number scales it.
  */
+// v3 flow waypoints: a key held for longer than ~2.8 s gets extra in-between keys every ~45 frames that arc around the same
+// subject (about 9 deg each, plus a little crane and lens push), so a long line of narration plays over a travelling camera
+// instead of a parked one. Keys with hold: true (or flow: false on camFromKeys) are left alone.
+function flowKeys(keys) {
+  const out = [];
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i], next = keys[i + 1]; out.push(k);
+    if (!next || next.cut || k.hold || next.f - k.f < 84) continue;
+    const d = Math.hypot(k.look[0] - k.pos[0], k.look[1] - k.pos[1], k.look[2] - k.pos[2]) || 1;
+    const dir = (Math.round(k.f) >> 4) & 1 ? 1 : -1, up = (Math.round(k.f) >> 5) & 1 ? 1 : -1;
+    for (let j = 1, fj = k.f + 45; fj < next.f - 36; j++, fj += 45) {
+      const c = creepState({ ...k, orbit: 0 }, fj - k.f), ang = dir * 0.16 * j, cs = Math.cos(ang), sn = Math.sin(ang);
+      const dx = c.pos[0] - k.look[0], dz = c.pos[2] - k.look[2];
+      out.push({ f: fj, pos: [k.look[0] + dx * cs - dz * sn, c.pos[1] + up * Math.min(0.5, 0.05 * d) * j, k.look[2] + dx * sn + dz * cs],
+        look: k.look, fov: (k.fov ?? 40) * (1 - 0.025 * j), roll: k.roll ?? 0, creep: k.creep, glide: 42, ease: 'flow', auto: true });
+    }
+  }
+  return out;
+}
 export function camFromKeys(keys, f, opt = {}) {
   // a key whose f is undefined/NaN (e.g. W.typo) or out of order silently freezes the camera for seconds: fail loudly instead
   for (let k = 0; k < keys.length; k++) {
     if (!Number.isFinite(keys[k].f)) throw new Error(`camera key #${k + 1} has f = ${keys[k].f} (an undefined W.<word>? add it to W)`);
     if (k && keys[k].f < keys[k - 1].f) throw new Error(`camera keys out of order: key #${k + 1} f=${keys[k].f} comes before key #${k} f=${keys[k - 1].f}`);
   }
+  if (opt.flow !== false) keys = flowKeys(keys);
   let i = 0;
   while (i + 1 < keys.length && keys[i + 1].f <= f) i++;
   const base = keys[i], next = keys[i + 1];
   let st;
   if (f < base.f) st = creepState(base, 0);
   else if (next && !next.cut) {
-    const glide = Math.min(next.glide ?? (next.f - base.f), next.f - base.f), gs = next.f - glide;   // a glide can't start before the camera has arrived at the previous key (that would snap)
+    const gap = next.f - base.f;
+    // v3 flow floor: a move takes at least ~65 % of the time since the last key (24-48 frames), so the camera cruises from
+    // one composition into the next instead of darting 0.5 s and parking; it still lands exactly on the key's word.
+    // Opt out per key with snap: true, or for the whole story with camFromKeys(..., { flow: false }).
+    const floor = opt.flow === false || next.snap ? 0 : Math.min(gap, Math.max(24, Math.min(60, 0.8 * gap)));
+    const glide = Math.min(Math.max(next.glide ?? gap, floor), gap), gs = next.f - glide;   // a glide can't start before the camera has arrived at the previous key (that would snap)
     if (f >= gs) {
-      const from = creepState(base, gs - base.f), e = EASE[next.ease || 'smoother'];
+      const from = creepState(base, gs - base.f), e = EASE[next.ease || 'flow'];
       const t = e(prog(f, gs, next.f));
       const pos = next.via ? path([from.pos, ...next.via, next.pos], t) : lerp3(from.pos, next.pos, t);
       st = {

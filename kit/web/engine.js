@@ -402,15 +402,17 @@ function drawFrame(f, target = null, camF = f) {
 // Transitions between shots (shot.in): 'dissolve' = moving cross-dissolve (the outgoing picture keeps drifting while the
 // new one fades in; the most common scene change in top story Shorts), 'whip' = speed-whip with directional motion blur,
 // 'flash' (or flashIn: true) = 6-frame white flash (use only for literal light: explosions, lightning). Default: cut.
-const TR = { dissolve: 8, whip: 6 };
+const TR = { dissolve: 10, whip: 6 };
 let rtA = null, rtB = null;
 const blendMat = new THREE.ShaderMaterial({ vertexShader: VS,
-  uniforms: { tA: { value: null }, tB: { value: null }, t: { value: 0 }, zoomA: { value: 0 }, blurA: { value: 0 }, blurB: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, res: { value: new THREE.Vector2(1, 1) } },
-  fragmentShader: `uniform sampler2D tA, tB; uniform float t, zoomA, blurA, blurB; uniform vec2 dir, res; varying vec2 vUv;
+  uniforms: { tA: { value: null }, tB: { value: null }, t: { value: 0 }, zoomA: { value: 0 }, rblurA: { value: 0 }, rblurB: { value: 0 }, blurA: { value: 0 }, blurB: { value: 0 }, dir: { value: new THREE.Vector2(1, 0) }, res: { value: new THREE.Vector2(1, 1) } },
+  fragmentShader: `uniform sampler2D tA, tB; uniform float t, zoomA, blurA, blurB, rblurA, rblurB; uniform vec2 dir, res; varying vec2 vUv;
     vec3 smp(sampler2D tex, vec2 uv, float blur){ if (blur < .5) return texture2D(tex, uv).rgb; vec3 a = vec3(0.);
       for (int i = 0; i < 16; i++){ float k = (float(i) / 15. - .5) * blur; a += texture2D(tex, clamp(uv + dir * k / res, 0., 1.)).rgb; } return a / 16.; }
+    vec3 rsmp(sampler2D tex, vec2 uv, float r, float blur){ if (r < .002) return smp(tex, uv, blur); vec3 a = vec3(0.);   // zoom blur: streaks out from the centre
+      for (int i = 0; i < 16; i++){ float k = 1. - r * float(i) / 15.; a += texture2D(tex, clamp((uv - .5) * k + .5, 0., 1.)).rgb; } return a / 16.; }
     void main(){ vec2 ua = (vUv - .5) / (1. + zoomA) + .5;
-      vec3 c = mix(smp(tA, ua, blurA), smp(tB, vUv, blurB), t); gl_FragColor = vec4(c, 1.);
+      vec3 c = mix(rsmp(tA, ua, rblurA, blurA), rsmp(tB, vUv, rblurB, blurB), t); gl_FragColor = vec4(c, 1.);
       #include <colorspace_fragment>
     }` });
 // Camera motion blur (a light 90-degree shutter): on fast camera moves the frame is the average of several camera positions
@@ -431,18 +433,19 @@ function ensureRT() {
 }
 function blit(src, other, t, target) {   // target = mix(src, other, t), no blur/zoom
   const U = blendMat.uniforms; U.tA.value = src.texture; U.tB.value = (other || src).texture; U.t.value = t;
-  U.blurA.value = 0; U.blurB.value = 0; U.zoomA.value = 0; U.res.value.set(W, H);
+  U.blurA.value = 0; U.blurB.value = 0; U.zoomA.value = 0; U.rblurA.value = 0; U.rblurB.value = 0; U.res.value.set(W, H);
   quad.material = blendMat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam);
 }
 function drawBlurred(f, target) {
   const shot = STORY.shotAt(f);
   // 90-degree shutter (a quarter of the per-frame motion), streak capped at 2.5 % of the frame height: fast moves read as
   // motion, but faces never smear into mush (cartoon look, not a film camera)
-  const speed = MBLUR && f > shot.a && f < shot.b - 1 ? camSpeedPx(f) : 0, cap = 0.025 * H;
-  const shutter = Math.min(0.25, speed > 0 ? cap / speed : 0), px = speed * shutter;
+  // (v3: 160-degree shutter, streaks up to 5 % of the frame: measured on top story Shorts, fast moves streak hard)
+  const speed = MBLUR && f > shot.a && f < shot.b - 1 ? camSpeedPx(f) : 0, cap = 0.05 * H;
+  const shutter = Math.min(0.45, speed > 0 ? cap / speed : 0), px = speed * shutter;
   if (px < 3 * PX) { drawFrame(f, target); return; }
   ensureRT();
-  const n = Math.min(10, Math.max(3, Math.ceil(px / (4 * PX)) + 1));
+  const n = Math.min(14, Math.max(3, Math.ceil(px / (4 * PX)) + 1));
   let acc = rtP, spare = rtQ;
   for (let i = 0; i < n; i++) {
     const cf = M.clamp(f + (i / (n - 1) - 0.5) * shutter, shot.a, shot.b - 1);
@@ -463,7 +466,7 @@ export function renderFrame(f) {
   if (LL && FR && f >= FR - LL && !inTr) {
     ensureRT(); drawBlurred(f, rtA); drawFrame(0, rtB);
     const U = blendMat.uniforms; U.tA.value = rtA.texture; U.tB.value = rtB.texture; U.res.value.set(W, H);
-    U.t.value = M.smooth((f - (FR - LL) + 1) / (LL + 1)); U.blurA.value = 0; U.blurB.value = 0; U.zoomA.value = 0.03 * U.t.value;
+    U.t.value = M.smooth((f - (FR - LL) + 1) / (LL + 1)); U.blurA.value = 0; U.blurB.value = 0; U.zoomA.value = 0.03 * U.t.value; U.rblurA.value = 0.05 * U.t.value; U.rblurB.value = 0.05 * (1 - U.t.value);
     quad.material = blendMat; renderer.setRenderTarget(null); renderer.render(quadScene, quadCam);
     return canvas;
   }
@@ -474,8 +477,11 @@ export function renderFrame(f) {
   U.tA.value = rtA.texture; U.tB.value = rtB.texture; U.res.value.set(W, H);
   if (kind === 'whip') {
     const dx = shot.whipDir ?? 1; U.dir.value.set(dx, 0); U.t.value = M.smoother(t);
-    U.blurA.value = 260 * PX * M.easeIn(t) + 40 * PX; U.blurB.value = 260 * PX * (1 - M.easeOut(t)); U.zoomA.value = 0.04 * t;
-  } else { U.t.value = M.smooth(t); U.blurA.value = 0; U.blurB.value = 0; U.zoomA.value = 0.035 * t; }   // outgoing keeps pushing in
+    U.blurA.value = 260 * PX * M.easeIn(t) + 40 * PX; U.blurB.value = 260 * PX * (1 - M.easeOut(t)); U.zoomA.value = 0.04 * t; U.rblurA.value = 0; U.rblurB.value = 0;
+  } else {   // moving dissolve, v3: the outgoing picture rushes forward with a zoom blur while the new one settles out of it
+    U.t.value = M.smooth(t); U.blurA.value = 0; U.blurB.value = 0; U.zoomA.value = 0.12 * M.easeIn(t) + 0.03 * t;
+    U.rblurA.value = 0.15 * M.easeIn(t) + 0.02; U.rblurB.value = 0.08 * (1 - M.easeOut(t));
+  }
   quad.material = blendMat; renderer.setRenderTarget(null); renderer.render(quadScene, quadCam);
   return canvas;
 }

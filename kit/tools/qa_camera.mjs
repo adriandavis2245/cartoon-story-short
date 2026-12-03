@@ -42,5 +42,13 @@ for (const sh of S.SHOTS) {
   const est = 0.53 * 100 * pb / Math.max(1, n);
   console.log(`pull-back frames ~${est.toFixed(1)}% expected in the video (aim >= 14%)` + (est < 14 ? `  ADVICE add pull-back reveals: a key that ends farther back or wider on the same subject (glide 20-45, ease 'smoother'), or creep: -0.003 on a hold. Shots with none: ${per.filter(p => !p[1]).map(p => p[0]).slice(0, 8).join(', ')}` : ''));
 }
+// Advisory: FLOW, how much of the time the camera is really travelling (>= 1.2 deg/frame of view change). Measured on top
+// story Shorts (Ricks Clips "Why Perfect Railroads Don't Work"): ~75 % of frames, moves of 1-1.5 s that cruise at an even
+// speed with short settles. A story built from quick 0.5 s moves plus slow drifts lands near 25 % and looks static next to it.
+{ let n = 0, go = 0; const per = [];
+  for (const sh of S.SHOTS) { let k = 0, m = 0; for (let f = sh.a; f < sh.b - 1; f++) { m++; n++; if (speed(f) >= 1.2) { go++; k++; } } per.push([sh.id, m ? k / m : 1]); }
+  const pct = 100 * go / Math.max(1, n), low = per.filter(p => p[1] < 0.45).sort((a, b) => a[1] - b[1]).map(p => `${p[0]} ${Math.round(p[1] * 100)}%`);
+  console.log(`flow: camera travelling ${pct.toFixed(0)}% of frames (top Shorts ~75%, aim >= 55%)` + (pct < 55 ? `  ADVICE longer flowing moves: a key every 30-45 frames with glide 24-40 (ease 'flow', the default), so a new move starts as the last one settles. Slowest shots: ${low.slice(0, 6).join(', ')}` : ''));
+}
 console.log(bad ? `\n${bad} shot(s) to smooth: lengthen the glide into the flagged key, or bring pos/look closer.` : '\nPASS camera is smooth');
 process.exit(bad ? 1 : 0);

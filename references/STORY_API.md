@@ -32,9 +32,10 @@ If the script changes, re-run `timing.py`. Every shot moves with the words autom
 
 ## Motion (`motion.js`, import as `M`)
 - Easing: `smooth smoother easeIn easeOut back spring`. `M.prog(f, a, b)` gives 0..1. `M.pulse(f, at, len)` gives a 0→1→0 bump.
-- `M.camFromKeys(keys, f, {kicks})`. Each key is `{f, pos, look, fov=40, roll=0, glide, ease:'smoother'|'out'|'in'|'back'|'spring', via:[[x,y,z]...], creep=0.0025, cut}`.
-  - `creep` (default 0.0025) is the slow push-in during a hold; a NEGATIVE creep (e.g. −0.003) slowly pulls back instead, a drifting reveal (leave room behind the camera).
-  - The move toward a key takes the `glide` frames that end at `key.f` (the default is the whole gap since the previous key). Between moves the camera creeps toward its look point, so it never freezes.
+- `M.camFromKeys(keys, f, {kicks, flow})`. Each key is `{f, pos, look, fov=40, roll=0, glide, ease:'flow'|'smoother'|'out'|'in'|'back'|'spring', via:[[x,y,z]...], creep=0.0035, orbit, snap, hold, cut}`.
+  - `ease` defaults to `'flow'` (ramp up ~20 %, cruise, settle ~35 %). `orbit` (rad/frame, default ±0.003 alternating per key) is the slow arc around the look point during a hold. `snap: true` keeps that key's short glide (no flow stretch); `hold: true` stops the automatic in-between keys after it. `{flow: false}` turns the v3 flow behaviour off for the whole camera.
+  - `creep` (default 0.0035) is the slow push-in during a hold; a NEGATIVE creep (e.g. −0.003) slowly pulls back instead, a drifting reveal (leave room behind the camera).
+  - The move toward a key takes the `glide` frames that end at `key.f` (the default is the whole gap since the previous key; v3 stretches any glide to at least ~80 % of the gap, 24-60 frames, so moves cruise; holds over ~2.8 s get arcing in-between keys every ~45 frames). Between moves the camera creeps toward its look point, so it never freezes.
   - `via` points make a curved Catmull-Rom path.
   - `cut:true` jumps instead of gliding. Prefer separate shots for cuts.
   - `kicks: [{f, amp=0.06, roll=1.5}]` gives a damped ~9 Hz shake over 12 frames on impacts.

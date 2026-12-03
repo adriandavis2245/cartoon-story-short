@@ -82,8 +82,14 @@ Sources consulted (2026): [vidIQ: get more views on Shorts](https://vidiq.com/bl
 
 
 ## Smooth camera (what makes it feel like a top story channel)
+**Flow (v3, measured frame by frame on Ricks Clips "Why Perfect Railroads Don't Work", 599K likes):** the picture changes ~4.5x more per frame than our v2 renders (median 11.7 vs 2.6 luma levels at 72x128) and the camera is travelling on ~75 % of frames. Moves last 1-1.5 s: ~6 frames ramp up, a long even-speed cruise, ~10 frames settle, and only short settles (0.2-0.5 s) before the next move. Fast moves streak with heavy motion blur, scene changes are zoom-blur dissolves, and the camera rides low and close to textured surfaces (rails, planks, gravel, rock) with a wide lens, so near-ground parallax makes even modest moves read as speed. How to get it:
+- **A new camera key every 30-45 frames** (1-1.5 s), each to a clearly different composition (15-40 deg of arc, or 30-60 % closer/farther, or a crane up/down). Leave `glide` out or use 24-45: the default ease is `'flow'` and the engine stretches every move to at least ~80 % of the gap (24-60 frames), so the camera cruises from one composition straight into the next. `snap: true` on a key keeps its short glide; `hold: true` keeps a long hold still-ish.
+- Long holds (> 2.8 s) automatically get in-between keys that arc ~9 deg around the subject every 1.5 s, and every hold slowly orbits as it creeps; still, plan real moves for every line of narration.
+- **Low and close for outdoor/action shots:** camera at 0.5-1.2 m, a textured surface or prop within 1-3 m of the lens (ground, rails, fence, table edge), fov 55-70 for travel shots. Near parallax is what reads as speed.
+- **Detail everywhere the camera passes close:** textured ground, clutter, trim. Flat-coloured planes near the lens read as static even when the camera moves.
+- `preflight.mjs` prints `flow: camera travelling N%` (aim >= 55 %) and names the slowest shots.
 - **Pull-backs:** finished Shorts are checked for pull-back frames (picture zooming out, target ≥ 14 %); push-in creeps alone score ~5 %. Plan one reveal per scene: start close on a detail and glide back to show the place (glide 20-45, same subject, no turn), or hold with `creep: -0.003`. `preflight.mjs` estimates the share before rendering and names the shots without one.
-- Each composition is reached by ONE fast eased move: `glide` 12-24 frames, `ease:'out'` (ramps up over ~4 frames, then settles), landing on the word. Then the camera creeps and drifts; it never parks.
+- Each composition is reached by ONE flowing move that lands on the word (`ease:'flow'`, the default; `'out'` for a punchier arrival). Then the camera creeps and orbits until the next move starts; it never parks.
 - Big turns (> 90 degrees) need a longer glide (20-28 frames) and usually a `via` point so the camera arcs around the subject instead of spinning in place.
 - Glides into consecutive keys must fit in the gap between them; the engine clamps them, which makes the move faster, so space keys at least ~14 frames apart.
 - `kicks` only on real impacts (1-3 per video). `ease:'snap'` (instant start) only for a deliberate jolt.
