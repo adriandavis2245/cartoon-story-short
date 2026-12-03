@@ -102,7 +102,10 @@ def main():
         if not os.path.exists(os.path.join(P, f)):
             shutil.copy2(os.path.join(KIT, 'example', f), os.path.join(P, f))
     for f in ('RENDER.bat', 'render.sh'):   # one-click local build (render on the user's GPU, no Claude usage)
-        shutil.copy2(os.path.join(KIT, 'launch', f), os.path.join(P, f))
+        dst = os.path.join(P, f)
+        if os.path.exists(dst) and 'start_build.py' in open(dst, encoding='utf-8', errors='ignore').read():
+            continue   # a render pack's launcher (it may be running right now): keep it
+        shutil.copy2(os.path.join(KIT, 'launch', f), dst)
         if f.endswith('.sh'):
             os.chmod(os.path.join(P, f), 0o755)
     for d in ('work', 'frames', 'out', 'stills', 'public'):

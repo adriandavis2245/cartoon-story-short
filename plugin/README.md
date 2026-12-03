@@ -27,9 +27,10 @@ https://github.com/adriandavis2245/cartoon-story-short on first use into `~/.car
 
 ## Tips
 - The script must match the recording word for word; the picture is timed to the words.
-- Free chat sandbox (no PC access): rendering there runs on a slow CPU and uses your usage. Commands are cut at 5 minutes,
-  so Claude renders in chunks and keeps going by itself. Running the skill on your PC (Claude Code or Desktop Commander) is free to render.
-  If the chat runs out, say "continue" — it resumes from the frames already on disk.
+- Free chat (claude.ai, no PC access): Claude builds the whole video except the frames, then gives you a small
+  render pack (zip). Unzip it and double-click RENDER.bat (Mac/Linux: bash render.sh): your own PC renders it for free in a
+  few minutes and also makes the word timing exact. No more running out of tools halfway through a CPU render.
+  (Phone only? Ask Claude to render in the chat instead: slow, in chunks, say "continue" if it stops.)
 - Need tools on your own PC (ffmpeg, Node, Python, Playwright)? Claude asks once, then installs them (free).
 
 ## What's inside this zip
