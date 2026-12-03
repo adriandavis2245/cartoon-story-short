@@ -1,7 +1,8 @@
 """build_all.py — sound + full GPU render + finish + motion gate in ONE run, on the user's own computer.
 
   Double-click RENDER.bat (Windows) or run ./render.sh (macOS/Linux) in the project folder. Both call:
-  python tools/build_all.py [frames ...] [--title "Title"] [--no-audio] [--no-open]
+  python tools/build_all.py [frames ...] [--title "Title"] [--no-audio] [--no-open] [--quiet]
+  --quiet  when Claude runs it itself: phase lines only, then the report (cheap to read, no per-frame progress)
 
   frames   optional ranges to re-render after a story fix, e.g. 120-300 610-700. Without them it reads work/rerender.txt
            (Claude writes the ranges there, so the user just double-clicks again; renamed to .done afterwards), else
@@ -27,8 +28,12 @@ from finish import slug  # noqa: E402
 LOG = os.path.join(P, 'work', 'build.log')
 
 
+QUIET = '--quiet' in sys.argv   # Claude runs it: print only the phase lines here; the report at the end has the details
+
+
 def say(msg):
-    print(msg, flush=True)
+    if not QUIET or msg.lstrip().startswith('=='):
+        print(msg, flush=True)
     with open(LOG, 'a', encoding='utf-8') as fh:
         fh.write(msg + '\n')
 
@@ -67,7 +72,7 @@ def build_chapters(a):
         if done and not a.frames:
             say(f'== chapter {n}/{len(chs)} {os.path.basename(d)}: already built'); report.append(f'{os.path.basename(d)}: already built'); continue
         say(f'\n== chapter {n}/{len(chs)} {os.path.basename(d)}')
-        r = subprocess.run([sys.executable, os.path.join(d, 'tools', 'build_all.py'), '--no-open'], cwd=d)
+        r = subprocess.run([sys.executable, os.path.join(d, 'tools', 'build_all.py'), '--no-open'] + (['--quiet'] if a.quiet else []), cwd=d, stdout=subprocess.DEVNULL if a.quiet else None)
         first = open(rep, encoding='utf-8').read().splitlines()[:1] if os.path.exists(rep) else ['no report']
         report.append(f'{os.path.basename(d)}: {first[0]}')
         if os.path.exists(rep):
@@ -84,13 +89,17 @@ def build_chapters(a):
             f'YouTube chapters: {os.path.join(P, "out", "youtube_chapters.txt")}' if ok else '', '']
     with open(os.path.join(P, 'out', 'REPORT.txt'), 'w', encoding='utf-8') as fh:
         fh.write('\n'.join(head + report) + '\n\nEach chapter has its own out/REPORT.txt and work/build.log.\n')
-    say('\n' + '\n'.join(head) + 'Report: out/REPORT.txt  (tell Claude "render done" and it will read it)')
+    if a.quiet:
+        print('\n' + open(os.path.join(P, 'out', 'REPORT.txt'), encoding='utf-8').read(), flush=True)
+    else:
+        say('\n' + '\n'.join(head) + 'Report: out/REPORT.txt  (tell Claude "render done" and it will read it)')
     return ok
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('frames', nargs='*'); ap.add_argument('--title'); ap.add_argument('--no-audio', action='store_true'); ap.add_argument('--no-open', action='store_true')
+    ap.add_argument('--quiet', action='store_true', help='for Claude: no per-frame progress, ends by printing out/REPORT.txt')
     a = ap.parse_args()
     os.makedirs(os.path.join(P, 'work'), exist_ok=True); os.makedirs(os.path.join(P, 'out'), exist_ok=True)
     open(LOG, 'w', encoding='utf-8').close()
@@ -128,7 +137,7 @@ def main():
         say(f'== 2/4 render ({", ".join(ranges)}) on this computer\'s GPU. You can leave this window open and do other things.')
         for rg in ranges:
             cmd = [node, 'tools/render.mjs', 'frames', rg] + (['--resume'] if rg == 'all' else [])
-            code, _ = run(cmd, live=True)
+            code, _ = run(cmd, live=not a.quiet)
             if code:
                 report.append(f'RENDER FAILED for frames {rg} (see work/build.log)'); ok = False; break
         if ok and not a.frames and os.path.exists(rr):
@@ -158,7 +167,10 @@ def main():
     head = [f'BUILD {"DONE" if ok else "FAILED"}  ({mins:.1f} min)  "{title}"', f'Video: {mp4}' if ok else 'Video: not made', '']
     with open(os.path.join(P, 'out', 'REPORT.txt'), 'w', encoding='utf-8') as fh:
         fh.write('\n'.join(head + report) + '\n\nFull log: work/build.log\n')
-    say('\n' + '\n'.join(head) + 'Report: out/REPORT.txt  (tell Claude "render done" and it will read it)')
+    if a.quiet:
+        print('\n' + open(os.path.join(P, 'out', 'REPORT.txt'), encoding='utf-8').read(), flush=True)
+    else:
+        say('\n' + '\n'.join(head) + 'Report: out/REPORT.txt  (tell Claude "render done" and it will read it)')
     if ok and not a.no_open:
         out_dir = os.path.join(P, 'out')
         try:

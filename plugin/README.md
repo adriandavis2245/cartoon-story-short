@@ -17,13 +17,11 @@ https://github.com/adriandavis2245/cartoon-story-short on first use into `~/.car
 ## How a build goes
 1. Claude asks how long the video should be.
 2. You upload your voiceover (mp3/wav) and paste the exact script. No voiceover yet? It suggests 10 ideas and writes the script.
-   In PC mode give the file's location on your computer (or just say "it's in Downloads").
+   In PC mode just attach it too: Claude finds the same file on your computer (Downloads, Desktop, Documents, Music).
 3. It builds everything by itself: word timing, shot plan, 3D world and characters, stills check and sound plan.
-4. On your own PC (Claude Code or PC mode) it then hands you the render: double-click `RENDER.bat` in the project
-   folder (macOS/Linux: `render.sh`). Your GPU makes the sound, renders, finishes and runs the quality checks,
-   which uses **no Claude usage**. Type "render done" and Claude reads the short report and delivers the MP4
-   (one clean video, no captions). If a check fails, Claude fixes the shots and you double-click again (only
-   those frames re-render).
+4. On your own PC (Claude Code or PC mode) it renders on your GPU by itself, quietly (the render is free; Claude only
+   reads a short report), runs the quality checks, fixes and re-renders weak shots if needed, and hands you the MP4
+   (one clean video, no captions). Prefer to start it yourself? Ask, and it gives you RENDER.bat to double-click.
 
 ## Tips
 - The script must match the recording word for word; the picture is timed to the words.
